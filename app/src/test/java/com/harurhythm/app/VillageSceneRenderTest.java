@@ -37,10 +37,11 @@ public class VillageSceneRenderTest {
         assertTrue(VillageProgress.buy(c,"flowerbed"));assertTrue(VillageProgress.buy(c,"lantern"));assertTrue(VillageProgress.buy(c,"bench"));
         VillageProgress.Snapshot seven=VillageProgress.snapshot(c);assertEquals(7,seven.stage);v.setProgress(seven);
         Bitmap mature=capture(v,"village-stage-7.png");assertTrue("late scene retains early places and adds major landmarks",different(early,mature)>9500);
-        assertTrue(v.getContentDescription().toString().contains("마을 장터"));
+        VillageArt art=VillageArt.load(c,VillageTheme.current(c));
+        assertTrue(v.getContentDescription().toString().contains(art.placeName(7)));
         assertTrue(v.getContentDescription().toString().contains("벤치"));
         boolean action=false;for(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction a:v.createAccessibilityNodeInfo().getActionList()){
-            if("우편 오두막 살펴보기".contentEquals(a.getLabel()==null?"":a.getLabel())){action=true;assertTrue(v.performAccessibilityAction(a.getId(),null));}}
+            if((art.placeName(3)+" 살펴보기").contentEquals(a.getLabel()==null?"":a.getLabel())){action=true;assertTrue(v.performAccessibilityAction(a.getId(),null));}}
         assertTrue(action);first.recycle();early.recycle();mature.recycle();
     }
     private Bitmap capture(VillageSceneView v,String name) throws Exception{

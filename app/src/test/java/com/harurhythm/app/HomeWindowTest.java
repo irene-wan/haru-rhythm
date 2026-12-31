@@ -42,7 +42,7 @@ public final class HomeWindowTest {
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
         String today=Store.today(), yesterday=LocalDate.parse(today).minusDays(1).toString();
         String empty=Store.getDay(c,today).toString();
-        find(a,"하루숲 마을",false);
+        find(a,"하루리듬",false);
         assertNull(match(a.getWindow().getDecorView(),"다음 날짜",true));
         assertTrue(find(a,"하루 기록",false).performClick());assertEquals(empty,Store.getDay(c,today).toString());
         assertFalse(find(a,"다음 날짜",true).isEnabled());assertTrue(find(a,"이전 날짜",true).performClick());

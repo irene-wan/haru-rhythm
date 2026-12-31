@@ -80,13 +80,13 @@ public class QuickLogActivity extends Activity {
             String snapshot=state.getString("baseline");if(snapshot!=null)try{initial=new JSONObject(snapshot);}catch(JSONException ignored){}
         }
         Window w=getWindow();w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        w.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        WindowManager.LayoutParams lp=w.getAttributes();lp.dimAmount=.28f;w.setAttributes(lp);
+        w.setGravity(u.theme==VillageTheme.D?Gravity.CENTER:Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        WindowManager.LayoutParams lp=w.getAttributes();lp.dimAmount=u.theme==VillageTheme.D?.40f:.28f;w.setAttributes(lp);
         w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);else w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         setFinishOnTouchOutside(false);render(false);
         int width=getResources().getDisplayMetrics().widthPixels;
-        w.setLayout(Math.min(u.dp(480),width-u.dp(12)),WindowManager.LayoutParams.WRAP_CONTENT);
+        w.setLayout(Math.min(u.dp(480),width-u.dp(u.theme==VillageTheme.D?28:0)),WindowManager.LayoutParams.WRAP_CONTENT);
         if(state!=null&&!pickerKind.isEmpty()){String k=pickerKind;page.post(()->openPicker(k,true));}
     }
     private void seed(JSONObject j){
@@ -114,7 +114,7 @@ public class QuickLogActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private String section(){
-        if(inMemo)return "메모";switch(type){case "MOOD":return "마음 편지";case "MEDICATION":return "복약 기록";case "SLEEP":return "수면 기록";default:return "바깥 시간";}
+        if(inMemo)return "메모";switch(type){case "MOOD":return "마음 기록";case "MEDICATION":return "복약 기록";case "SLEEP":return "수면 기록";default:return "바깥 시간";}
     }
     /** Let a small screen / enlarged font / keyboard keep every control accessible by scroll. */
     private final class LetterScroll extends ScrollView{
@@ -128,7 +128,7 @@ public class QuickLogActivity extends Activity {
     private void render(boolean turnPage){
         error=null;memoInput=null;
         ScrollView next=new LetterScroll();next.setFillViewport(false);next.setVerticalScrollBarEnabled(true);
-        next.setBackground(u.surface(QuickPaper.PAPER,25,false));next.setClipToOutline(true);
+        next.setBackground(u.surface(u.theme.paper,u.theme==VillageTheme.D?16:21,false));next.setClipToOutline(true);
         page=u.col();page.setPadding(u.dp(17),u.dp(4),u.dp(17),u.dp(13));page.setFocusableInTouchMode(true);page.setFocusable(true);
         next.addView(page);setContentView(next);scroll=next;
         LinearLayout mast=u.row();u.weighted(mast,u.stamp(date,section()),0);
@@ -150,19 +150,19 @@ public class QuickLogActivity extends Activity {
     private void moodPanel(){
         int k=step;
         // One question and its position, not three repeated topic labels and a fake tab bar.
-        u.hero(page,(k+1)+" / 3",QUESTIONS[k],null,QuickPaper.LILAC);
-        LinearLayout list=u.col();list.setBackground(u.surface(QuickPaper.MILK,16,true));list.setClipToOutline(true);
+        u.hero(page,TOPICS[k]+"   "+(k+1)+" / 3",QUESTIONS[k],null,u.theme.wash);
+        LinearLayout list=u.col();u.separator(list,0);
         int existing=initial.optInt(keys[k],-1), selected=answers[k]>0?answers[k]:answers[k]==0?-1:existing;
         for(int n=1;n<=5;n++){
             final int score=n;boolean active=n==selected;
-            String label=n+"   "+CHOICES[k][n-1]+(active?"    ✓":"");
-            Button b=u.button(label,active?QuickPaper.LILAC:Color.TRANSPARENT,QuickPaper.INK,false,()->answer(score));
+            String label=n+"   "+CHOICES[k][n-1];
+            Button b=u.button(label,active?u.theme.wash:Color.TRANSPARENT,u.theme.ink,false,()->answer(score));
             SpannableString sp=new SpannableString(label);sp.setSpan(new android.text.style.RelativeSizeSpan(.84f),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sp.setSpan(new ForegroundColorSpan(QuickPaper.MAUVE),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);b.setText(sp);
-            b.setSelected(active);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(b,16,5);
-            b.setBackground(u.ripple(active?QuickPaper.LILAC:Color.TRANSPARENT,0,false));
+            sp.setSpan(new ForegroundColorSpan(u.theme.muted),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);b.setText(sp);
+            b.setTextSize(16);b.setCompoundDrawablesRelative(null,null,new ScoreMark(u.theme.muted,u.dp(20),active),null);b.setSelected(active);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(b,4,5);
+            b.setBackground(u.ripple(active?u.theme.wash:Color.TRANSPARENT,0,false));
             b.setContentDescription(TOPICS[k]+", "+n+"점, "+CHOICES[k][n-1]+(active?", 선택됨":""));
-            if(n>1)u.separator(list,0);u.add(list,b,0);
+            u.add(list,b,0);u.separator(list,0);
         }
         u.add(page,list,10);
         LinearLayout foot=u.row();
@@ -191,7 +191,7 @@ public class QuickLogActivity extends Activity {
     private static String medSummary(JSONObject m){return "taken".equals(m.optString("status"))&&m.has("hour")?hour(m.optInt("hour"))+" 복용":"미복용";}
     private void medPanel(){
         JSONObject m=med(initial);boolean existing=m!=null;
-        u.hero(page,"마을 복약 수첩",label,existing?"이날 기록: "+medSummary(m):"먹은 시각을 하나 고르면 바로 남겨요.",QuickPaper.SAGE);
+        u.hero(page,"마을 복약 수첩",label,existing?"이날 기록: "+medSummary(m):"먹은 시각을 하나 고르면 바로 남겨요.",u.theme.wash);
         if(existing&&!editingExisting){
             u.add(page,u.primary("기록 수정",()->{editingExisting=true;render(false);}),10);
             noteLink(page);return;
@@ -204,8 +204,8 @@ public class QuickLogActivity extends Activity {
                 saveMed(nowAtTap.getHour(),"taken");
             });u.add(page,now,9);
         }
-        LinearLayout halves=u.row();Button am=u.button("오전",!pm?QuickPaper.MOSS:QuickPaper.INSET,!pm?Color.WHITE:QuickPaper.INK,false,()->{pm=false;render(false);});
-        Button after=u.button("오후",pm?QuickPaper.MOSS:QuickPaper.INSET,pm?Color.WHITE:QuickPaper.INK,false,()->{pm=true;render(false);});
+        LinearLayout halves=u.row();Button am=u.button("오전",!pm?u.theme.accent:u.theme.wash,!pm?Color.WHITE:u.theme.ink,false,()->{pm=false;render(false);});
+        Button after=u.button("오후",pm?u.theme.accent:u.theme.wash,pm?Color.WHITE:u.theme.ink,false,()->{pm=true;render(false);});
         am.setSelected(!pm);after.setSelected(pm);u.weighted(halves,am,0);u.weighted(halves,after,5);u.add(page,halves,10);
         android.content.res.Configuration cfg=getResources().getConfiguration();
         if(!u.large()&&cfg.screenWidthDp>=330&&cfg.screenHeightDp>=620){
@@ -216,7 +216,7 @@ public class QuickLogActivity extends Activity {
         for(int n=1;n<=12;n++){
             final int h=RhythmTime.hour24(n,pm);int col=(n-1)%cols;if(col==0){row=u.row();u.add(page,row,5);}
             boolean selected=existing&&"taken".equals(m.optString("status"))&&m.optInt("hour",-1)==h;
-            Button b=u.button(n+"시"+(selected?" ✓":""),selected?QuickPaper.SAGE:QuickPaper.MILK,QuickPaper.INK,true,()->saveMed(h,"taken"));
+            Button b=u.button(n+"시"+(selected?" ✓":""),selected?u.theme.wash:QuickPaper.MILK,u.theme.ink,true,()->saveMed(h,"taken"));
             b.setSelected(selected);b.setContentDescription(hour(h)+" 복용 기록"+(selected?", 이미 선택됨":""));u.weighted(row,b,col==0?0:5);
         }}
         LinearLayout foot=u.row();u.weighted(foot,u.quiet("미복용 기록",()->{
@@ -273,7 +273,7 @@ public class QuickLogActivity extends Activity {
             for(int candidate:options)if(candidate==selected)found=true;
             boolean active=minutes<0?selected>=0&&!found:selected==minutes;
             String txt=minutes<0?(active?duration(selected):"다른 시간"):duration(minutes);
-            Button b=u.button(txt+(active?" ✓":""),active?QuickPaper.SAGE:QuickPaper.MILK,QuickPaper.INK,true,()->{
+            Button b=u.button(txt+(active?" ✓":""),active?u.theme.wash:QuickPaper.MILK,u.theme.ink,true,()->{
                 if(minutes<0)openPicker(kind,false);else{setAmount(kind,minutes);renderAtScroll();}
             });b.setTextSize(14);b.setSelected(active);
             String unit="sleep".equals(kind)?"실제 잔 시간":"walk".equals(kind)?"산책한 시간":"햇빛을 쬔 시간";
@@ -286,10 +286,10 @@ public class QuickLogActivity extends Activity {
     }
     private void sleepPanel(){
         u.hero(page,"마을의 아침 편지","지난밤, 몇 시간 잤어요?","일어난 날짜에 남겨요. 대략 골라도 괜찮아요.",QuickPaper.LILAC);
-        u.add(page,u.text("실제로 잔 시간",15,QuickPaper.INK,true),13);
+        u.add(page,u.text("실제로 잔 시간",15,u.theme.ink,true),13);
         durationGrid("sleep",new int[]{240,360,420,480,540});
         String times=bedH<0&&wakeH<0?"취침·기상 시각도 남기기":hm(bedH,bedM)+"  →  "+hm(wakeH,wakeM);
-        Button open=u.button((timesOpen?"▾  ":"▸  ")+times,QuickPaper.INSET,QuickPaper.INK,false,()->{timesOpen=!timesOpen;renderAtScroll();});
+        Button open=u.button((timesOpen?"▾  ":"▸  ")+times,u.theme.wash,u.theme.ink,false,()->{timesOpen=!timesOpen;renderAtScroll();});
         open.setContentDescription("취침·기상 시각 "+(timesOpen?"접기":"펼치기")+", "+times);
         u.add(page,open,11);
         if(timesOpen){
@@ -298,7 +298,7 @@ public class QuickLogActivity extends Activity {
             u.weighted(pair,u.base("기상\n"+hm(wakeH,wakeM),()->openPicker("wake",false)),5);u.add(page,pair,5);
             int elapsed=diff(bedH,bedM,wakeH,wakeM);
             if(elapsed>0){
-                u.add(page,u.text("두 시각 사이: "+duration(elapsed)+" · 깨어 있던 시간도 포함돼요.",13,QuickPaper.SOFT,false),6);
+                u.add(page,u.text("두 시각 사이: "+duration(elapsed)+" · 깨어 있던 시간도 포함돼요.",13,u.theme.muted,false),6);
                 u.add(page,u.quiet(elapsedSelected?"✓ 두 시각 차이를 사용 중":"두 시각 차이를 잔 시간으로 사용",()->{
                     sleep=elapsed;elapsedSelected=true;renderAtScroll();
                 }),2);
@@ -319,9 +319,9 @@ public class QuickLogActivity extends Activity {
         if(initial.optInt(k,-1)!=v||!initial.has(k))put(patch,k,v);
     }
     private void walkPanel(){
-        u.hero(page,"마을의 바깥 편지","바깥에서 어떻게 보냈어요?","산책과 햇빛은 따로 기록해요. 하나만 골라도 돼요.",QuickPaper.SAGE);
-        u.add(page,u.text("산책한 시간",15,QuickPaper.INK,true),10);durationGrid("walk",new int[]{0,10,20,30,60});
-        u.add(page,u.text("햇빛을 쬔 시간",15,QuickPaper.INK,true),10);durationGrid("sun",new int[]{0,10,20,30,60});
+        u.hero(page,"마을의 바깥 편지","바깥에서 어떻게 보냈어요?","산책과 햇빛은 따로 기록해요. 하나만 골라도 돼요.",u.theme.wash);
+        u.add(page,u.text("산책한 시간",15,u.theme.ink,true),10);durationGrid("walk",new int[]{0,10,20,30,60});
+        u.add(page,u.text("햇빛을 쬔 시간",15,u.theme.ink,true),10);durationGrid("sun",new int[]{0,10,20,30,60});
         errorSlot();u.add(page,u.primary("활동 기록 저장",()->{
             if(walk<0&&sun<0){warn("산책이나 햇빛 중 한 가지 시간을 골라 주세요.");return;}
             JSONObject patch=new JSONObject();if(walk>=0)changedInt(patch,"walkMinutes",walk);if(sun>=0)changedInt(patch,"sunlightMinutes",sun);
@@ -369,8 +369,8 @@ public class QuickLogActivity extends Activity {
             LinearLayout wrap=u.col();u.pad(wrap,22,7);LinearLayout row=u.row();wrap.addView(row);
             NumberPicker h=wheel(24,pickerH,"시간"), m=wheel(59,pickerM,"분");
             LinearLayout hc=u.col(),mc=u.col();hc.setGravity(Gravity.CENTER);mc.setGravity(Gravity.CENTER);
-            hc.addView(u.text("시간",15,QuickPaper.INK,true));hc.addView(h);
-            mc.addView(u.text("분",15,QuickPaper.INK,true));mc.addView(m);u.weighted(row,hc,0);u.weighted(row,mc,6);
+            hc.addView(u.text("시간",15,u.theme.ink,true));hc.addView(h);
+            mc.addView(u.text("분",15,u.theme.ink,true));mc.addView(m);u.weighted(row,hc,0);u.weighted(row,mc,6);
             if(pickerH==24){m.setValue(0);m.setEnabled(false);pickerM=0;}
             h.setOnValueChangedListener((p,old,n)->{pickerH=n;if(n==24){pickerM=0;m.setValue(0);}m.setEnabled(n<24);});
             m.setOnValueChangedListener((p,old,n)->pickerM=n);
@@ -398,8 +398,8 @@ public class QuickLogActivity extends Activity {
             editMemo?"수정 저장을 눌러야 원래 메모가 바뀌어요.":"이날 메모에 덧붙여요. 다른 답은 바뀌지 않아요.",QuickPaper.STRAW);
         String existing=Store.getDay(this,date).optString("note","");
         if(!editMemo&&!existing.trim().isEmpty()){
-            u.add(page,u.text("이날 남긴 메모",13,QuickPaper.SOFT,true),10);
-            TextView prev=u.text(existing,15,QuickPaper.INK,false);prev.setMaxLines(3);prev.setEllipsize(TextUtils.TruncateAt.END);u.add(page,prev,2);
+            u.add(page,u.text("이날 남긴 메모",13,u.theme.muted,true),10);
+            TextView prev=u.text(existing,15,u.theme.ink,false);prev.setMaxLines(3);prev.setEllipsize(TextUtils.TruncateAt.END);u.add(page,prev,2);
             secondary(page,"기존 메모 수정",()->{
                 Runnable go=()->{startEditingNote(Store.getDay(this,date).optString("note",""));render(false);focusMemo();};
                 if(noteDraft.trim().isEmpty())go.run();
@@ -407,7 +407,7 @@ public class QuickLogActivity extends Activity {
                     .setNegativeButton("계속 쓰기",null).setPositiveButton("기존 메모 수정",(d,w)->go.run()).show();
             });
         }
-        EditText field=new EditText(this);memoInput=field;field.setTextColor(QuickPaper.INK);field.setHintTextColor(QuickPaper.SOFT);
+        EditText field=new EditText(this);memoInput=field;field.setTextColor(u.theme.ink);field.setHintTextColor(u.theme.muted);
         field.setTextSize(16);field.setMinLines(3);field.setMaxLines(6);
         field.setGravity(Gravity.TOP|Gravity.START);field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);

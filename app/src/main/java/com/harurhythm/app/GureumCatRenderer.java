@@ -6,7 +6,7 @@ import android.graphics.Path;
 
 /**
  * Gureum, a little field-note keeper. All contours, poses and timing are drawn for Haru Rhythm.
- * Local ground origin is between the feet. Pen contact is roughly (-46,-22); the tail is at
+ * Local ground origin is between the feet. The pencil lies across the page at (-52,-22); the tail is at
  * camera-right. The rig can be sampled at any time, including from an offscreen bitmap.
  */
 final class GureumCatRenderer {
@@ -81,15 +81,34 @@ final class GureumCatRenderer {
         void cat(Canvas c,float t,float h,boolean writing,boolean still) {
             float lift=gesture(h), breath=still?0f:sin(t*1.78f-.35f);
             tail(c,t,lift,still);
-            // Hind paws stay planted as the chest expands; the haunch stays at the same point.
-            m(-15,-13).c(-24,-13,-28,-9,-27,-5).q(-26,-1,-19,-1.7f)
-                    .q(-11,0,-7,-4).l(-6,-10).z().shape(c,SHADE,1.75f);
-            int b=c.save();
-            c.scale(1f-.006f*breath,1f+.009f*breath,2f,-6f);
-            m(-18,-63).q(-30,-49,-25,-37).q(-30,-38,-26,-31)
-                    .q(-29,-30,-24,-26).c(-24,-16,-21,-8,-12,-6)
-                    .c(-4,-3,6,-5,15,-4).q(26,-5,29,-14)
-                    .c(35,-30,26,-52,17,-61).q(0,-75,-18,-63).z().shape(c,FUR,2.05f);
+            // A cat on its haunches: one front foot bears weight under the bib, and the
+            // other comes straight down from the shoulder to touch the pencil, not grip it.
+            // The page and pencil remain under the paw even when it pauses to greet a tap.
+            float ph=(t%18.8f)%3.25f;
+            float push=writing&&!still ? gate(ph,.26f,1.32f)+.65f*gate(ph,1.7f,1.05f) : 0;
+            float release=writing&&!still ? gate(ph,1.33f,.57f)+.6f*gate(ph,2.63f,.48f) : 0;
+            pencil(c,push);
+            float px=-29.4f-3.1f*push+1.9f*lift,
+                    py=-29.1f+.55f*push-1.85f*release-5.1f*lift;
+            // Breathing moves the shoulders, never the toes or their registration with the book.
+            float chest=breath*.46f;
+            m(-18,-63-chest).c(-23.3f,-57-chest,-25.1f,-49.4f-chest,-24.7f,-44.1f-chest)
+                    .c(-24.5f,-40.4f-chest,px-.8f,py-7.1f,px-3.5f,py-5.3f)
+                    .c(px-7.5f,py-3.6f,px-7.7f,py+.1f,px-4.1f,py+1.8f)
+                    .q(px-.9f,py+3.2f,px+3.8f,py+.8f)
+                    .c(-24.6f,-22.1f,-21.5f,-16.5f,-15,-12)
+                    .q(-14.4f,-9.7f,-14.5f,-7.2f)
+                    .c(-18.2f,-4.6f,-18.1f,-1.3f,-13.8f,-.7f)
+                    .q(-9.4f,.3f,-4.9f,-1.0f).q(-2.1f,-2.1f,-2.3f,-4.8f)
+                    .q(1,-5.1f,6.1f,-5.1f).q(16.5f,-2.3f,23.2f,-5.9f)
+                    .c(35.8f,-12.9f,32,-39.6f,21.5f,-55.1f-chest)
+                    .q(4,-73-chest,-18,-63-chest).z().shape(c,FUR,2.05f);
+            // Only the little lower arc is inked. The shoulder shares the chest silhouette;
+            // no elbow joint, floating sleeve, thumb, gripping fingers or face-on palm.
+            m(px+3.8f,py+.8f).q(-20.5f,py-1.2f,-18.6f,-35.2f-chest).line(c,INK,1.45f);
+            m(-2.3f,-4.8f).c(-2.2f,-7.0f,-4.1f,-6.9f,-4.2f,-8.2f)
+                    .q(-5,-14.9f,-3.8f,-22.4f).line(c,INK,1.4f);
+            m(-12.6f,-1.0f).q(-13.1f,-2.3f,-12.4f,-3.4f).line(c,0xffb8a58e,.85f);
             m(14,-26).q(23,-28,26,-20).q(30,-10,23,-7).q(18,-5,13,-6)
                     .q(19,-9,18,-12).q(9,-10,8,-11).q(16,-16,14,-26).z().flat(c,SHADE);
             m(6,-12).q(9,-14,12,-13).line(c,0xffbaa990,1.15f);
@@ -105,7 +124,6 @@ final class GureumCatRenderer {
                     .q(16,-48,3,-43).q(-2,-40,-5,-43).q(-12,-49,-23,-52)
                     .q(-25,-54,-23,-55).z().shape(c,SCARF,1.45f);
             m(-4,-45).q(3,-44,11,-50).line(c,STITCH,1.05f);
-            c.restoreToCount(b);
 
             // A soft left-facing nod follows each nib stroke rather than moving the whole cat.
             float phase=t%3.12f;
@@ -116,10 +134,6 @@ final class GureumCatRenderer {
             c.rotate(-3.0f-nod+5.2f*lift,1,17);
             head(c,t,h,writing,still);
             c.restoreToCount(k);
-            if (writing) writeArm(c,t,still);
-            else restArm(c);
-            if(lift>0) waveArm(c,lift,h);
-            else restRightPaw(c);
         }
 
         void tail(Canvas c,float t,float lift,boolean still) {
@@ -187,60 +201,16 @@ final class GureumCatRenderer {
             if(blink>.80f) m(x-2,y+.4f).q(x,y+1.3f,x+2,y+.25f).line(c,EYE,1.45f);
             else oval(c,EYE,x,y+blink*.6f,1.62f+blink*.4f,2.32f*(1f-blink)+.32f);
         }
-        void writeArm(Canvas c,float t,boolean still) {
-            // Two groups of cursive strokes, a pen-lift, and an eased return before the next line.
-            float ph=still?0.85f:t%3.12f;
-            float forward=ease(ph/1.87f), reset=ease((ph-2.36f)/.65f), px=-49+8.5f*(forward-reset);
-            float nibLift=gate(ph,1.84f,1.16f);
-            float stroke=sin(TAU*ph*2.1f)*.85f*(1f-ease((ph-1.64f)/.2f));
-            float py=-22f-4.8f*nibLift+stroke;
-            // The pen is rigid; paw and elbow share its contact point.
-            int s=c.save();c.translate(px,py);
-            c.rotate(-2+3.6f*stroke-7*nibLift);
-            m(0,0).l(1,-5.4f).l(14.2f,-28.3f).q(15.3f,-30.1f,17.4f,-28.6f)
-                    .q(18.4f,-27.8f,17.7f,-26.7f).l(4.6f,-3.9f).z().shape(c,WOOD,1.28f);
-            m(0,0).l(1.2f,-3.6f).l(2.9f,-2.4f).z().flat(c,LEAD);
-            m(14.4f,-26.9f).l(17.2f,-25.2f).line(c,0xff936d56,1.18f);
+        void pencil(Canvas c,float push) {
+            // The whole pencil rests on the leaf, below the cat, including during its greeting.
+            // A pressure-and-release rolls it a few millimetres down the sloped open page.
+            int s=c.save();c.translate(-52.7f-3.1f*push,-22.8f+.6f*push);
+            c.rotate(1.8f*push);
+            m(0,0).l(4.7f,-3.6f).l(27.3f,-10.1f).q(28.7f,-10.4f,29.2f,-8.8f)
+                    .q(29.7f,-7.5f,28.2f,-7.0f).l(5.5f,-.7f).z().shape(c,WOOD,1.12f);
+            m(0,0).l(2.3f,-1.8f).l(2.9f,-.45f).z().flat(c,LEAD);
+            m(5,-3.1f).l(5.8f,-1.1f).line(c,0xffa17c59,.85f);
             c.restoreToCount(s);
-            float wx=px+9.8f,wy=py-15.5f;
-            m(-17,-43).q(-20,-43,wx+8,wy-2).q(wx+4,wy-6,wx,wy-4)
-                    .q(wx-5,wy-4,wx-5.8f,wy-.6f).q(wx-8,wy+2,wx-5,wy+4)
-                    .q(wx-3,wy+7,wx+1,wy+5).c(wx+7,wy+9,-15,-33,-11,-36);
-            // Only the shoulder edge stays open, so this reads as a limb, not a detached sleeve.
-            path.close();flat(c,FUR);
-            m(-18,-43).q(-21,-43,wx+8,wy-2).q(wx+4,wy-6,wx,wy-4)
-                    .q(wx-5,wy-4,wx-5.8f,wy-.6f).q(wx-8,wy+2,wx-5,wy+4)
-                    .q(wx-3,wy+7,wx+1,wy+5).c(wx+7,wy+9,-15,-33,-11,-36).line(c,INK,1.62f);
-            m(wx-4,wy+3.5f).q(wx-3,wy+1.5f,wx-1,wy+1.4f).line(c,0xffbaa38d,1.05f);
-        }
-        void restArm(Canvas c) {
-            m(-15,-42).c(-18,-41,-23,-35,-25,-32).q(-29,-27,-25,-25)
-                    .q(-21,-22,-17,-26).q(-10,-32,-8,-35);
-            path.close();flat(c,FUR);
-            m(-15,-42).c(-18,-41,-23,-35,-25,-32).q(-29,-27,-25,-25)
-                    .q(-21,-22,-17,-26).q(-10,-32,-8,-35).line(c,INK,1.65f);
-        }
-        void restRightPaw(Canvas c) {
-            m(15,-40).q(10,-36,9,-31).q(8,-27,11,-26).q(14,-24,17,-28)
-                    .q(20,-32,21,-36).line(c,INK,1.45f);
-            m(10,-27.7f).q(11,-29.7f,12.7f,-30).line(c,0xffbaa38d,1.0f);
-        }
-        void waveArm(Canvas c,float lift,float h) {
-            float sway=sin((h-.18f)*TAU*1.95f)*lift;
-            float x=12+22*lift+3.4f*sway,y=-27-33*lift;
-            m(14,-40).q(21,-44,x-5,y+4).q(x-9,y-1,x-5,y-5)
-                    .q(x-2,y-9,x+1,y-7).q(x+5,y-8,x+6,y-4)
-                    .q(x+10,y-1,x+6,y+4).q(x+6,y+9,21,-34);
-            path.close();flat(c,FUR);
-            m(14,-40).q(21,-44,x-5,y+4).q(x-9,y-1,x-5,y-5)
-                    .q(x-2,y-9,x+1,y-7).q(x+5,y-8,x+6,y-4)
-                    .q(x+10,y-1,x+6,y+4).q(x+6,y+9,21,-34).line(c,INK,1.65f);
-            if(lift>.37f) {
-                oval(c,EAR,x+.3f,y+1.2f,2.4f,2.05f);
-                oval(c,EAR,x-2.9f,y-2.2f,1.02f,1.08f);
-                oval(c,EAR,x+.5f,y-3.3f,1.02f,1.12f);
-                oval(c,EAR,x+3.8f,y-2.3f,.91f,1.0f);
-            }
         }
     }
 }

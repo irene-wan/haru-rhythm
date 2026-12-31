@@ -10,6 +10,6 @@
 
 **Hierarchy:** forest + one prominent journal action, then dated record ledger, simple three-destination navigation. Quick sheet has one question with a position number, five tap targets, optional skip/memo. The report is a field record with honest gaps, not game rewards. No redundant eyebrow/duplicate tab/status chrome, no gradients or decorative stacked cards.
 
-**Motion:** the authored focal point is Gureum's actual articulated pen stroke, breath, blinking, tail, and one-wave acceptance of a tap. Background quiet leaf/steam secondary motion. Keep 24fps bounded to attached, visible and focused scene; reduced motion, accessibility and manual animation toggle stay static. No delays in logging, no score-driven facial changes, no random rewards.
+**Motion:** the authored focal point is Gureum's small feline forepaw pressure on a pencil resting on the journal, breath, blinking, tail, and a brief paw lift with a head tilt on tap. Background quiet leaf/steam secondary motion. Keep 24fps bounded to attached, visible and focused scene; reduced motion, accessibility and manual animation toggle stay static. No delays in logging, no score-driven facial changes, no random rewards.
 
 **Review:** native screenshots at phone dimensions, 48dp professional touch targets, contrast calculations, high text-scale, no keyboard except explicit memo or custom schedule, partial record/missing vs zero, existing data protected. Derived from actual downloaded frontend-design and Impeccable native audit guides and user feedback.

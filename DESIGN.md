@@ -1,4 +1,4 @@
-# 하루리듬 v3.1 — 세 가지 마을
+# 하루리듬 v3.2 — 살아 있는 세 가지 마을
 
 **World:** three original selectable living scenes (A tea house, C canal-side lane, D compact island), with interchangeable independent props and a cel-animated resident. No flattened screenshot backgrounds; the runtime composes each scene independently from the interface. Residents use the selected original B concept: a slim four-legged cream cat with one brown ear and brush-tipped tail, not humanoid writing cats. Terrain gives visible places for homes, trees, bridges, flowers, and optional decorations to appear. A cozy original village with experience-first art; no copied game assets or UI.
 
@@ -15,3 +15,5 @@
 **Motion:** authored whole-body sprite cels with a fixed ground pivot (not individually rotated limbs): walking, sniffing, blinking and resting, with clean separate game-art props; no clinical values drive animation. A tap is a friendly reaction, not a task. No arbitrary urgency or prolonged animations. 24fps bound to visible focused scene; reduced motion and accessibility respected. Clinical screens remain readable.
 
 **Review:** fresh/late stages, automatic unlock and decor install, prior records/update, duplicate edits, notification-led credits, different actual values with equal reward, native phone captures/accessibility and reduced animation. Derived from locally downloaded frontend-design and Impeccable and actual user feedback.
+
+**Interaction:** Each world now has a normalized navigation graph with dry approach nodes, a close and overview camera, actual actor/ground/facility touch responses, interruptible walking and rooted animation. Map gestures never create records or reward leaves. 3.2 reuses earlier art due to generation quota; new views are closer in composition but are not exact approved illustrations.

@@ -1,46 +1,150 @@
 {
-  "format": "haru-rhythm-sprite-atlas-v1",
-  "image": "brush_tail.png",
-  "cellWidth": 256,
-  "cellHeight": 256,
-  "columns": 4,
-  "rows": 3,
-  "bodyPivotX": 128,
-  "footBaselineY": 228,
-  "direction": "right",
-  "states": {
-    "idle": [
-      0
-    ],
-    "walk": [
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8
-    ],
-    "sniff": [
-      9
-    ],
-    "sleep": [
-      10
-    ],
-    "sit": [
-      11
-    ]
+  "format": "haru-rhythm-sprite-rig-v2",
+  "coordinates": {
+    "logicalSide": 256,
+    "pivotX": 128,
+    "footBaselineY": 228,
+    "direction": "right"
   },
-  "walkFps": 8,
+  "pages": [
+    {
+      "image": "brush_tail_hd.webp",
+      "cellSide": 384,
+      "columns": 4,
+      "rows": 3,
+      "cels": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "image": "brush_greeting.webp",
+      "cellSide": 512,
+      "columns": 1,
+      "rows": 1,
+      "cels": [
+        12
+      ]
+    },
+    {
+      "image": "brush_breakdowns.webp",
+      "cellSide": 384,
+      "columns": 6,
+      "rows": 1,
+      "cels": [
+        13,
+        14,
+        15,
+        17,
+        18,
+        19
+      ]
+    },
+    {
+      "image": "brush_greeting_blink.webp",
+      "cellSide": 512,
+      "columns": 1,
+      "rows": 1,
+      "cels": [
+        16
+      ]
+    }
+  ],
+  "clips": {
+    "idle": {
+      "keys": [
+        0
+      ],
+      "detail": "Pinned paws; chest breathing and overlapping tail arcs"
+    },
+    "walk": {
+      "keys": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "distancePerCelInLogicalPixels": 18,
+      "detail": "Distance-indexed with guided toe finishing overlap"
+    },
+    "greet": {
+      "keys": [
+        12,
+        16,
+        12
+      ],
+      "detail": "Turns toward a visitor with raised forepaw; slow blink, ear prick, trailing tail tip"
+    },
+    "sniff": {
+      "keys": [
+        0,
+        15,
+        17,
+        9
+      ],
+      "atSeconds": [
+        0,
+        0.14,
+        0.32,
+        0.54
+      ]
+    },
+    "sit": {
+      "keys": [
+        0,
+        13,
+        18,
+        11
+      ],
+      "atSeconds": [
+        0,
+        0.12,
+        0.27,
+        0.43
+      ]
+    },
+    "rest": {
+      "keys": [
+        0,
+        13,
+        18,
+        11,
+        19,
+        14,
+        10
+      ],
+      "atSeconds": [
+        0,
+        0.12,
+        0.27,
+        0.43,
+        0.59,
+        0.76,
+        0.96
+      ]
+    }
+  },
   "portrait": {
     "image": "brush_tail_portrait.png",
+    "cellSide": 256,
     "columns": 2,
     "rows": 1,
-    "cellWidth": 256,
-    "cellHeight": 256,
     "open": 0,
     "blink": 1
   },
-  "provenance": "Original art based on selected B concept, ImageGen reference-guided production cels. Not extracted from commercial game."
+  "provenance": "Approved original B model. HD packed from original reference-guided production drawings. Clean greeting and weight-transfer cels are inked vector art authored from the B model. No commercial game assets."
 }

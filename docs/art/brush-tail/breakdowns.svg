@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1536 256" width="2304" height="384">
+<title>Brush Tail · weight-transfer breakdown cels</title>
+<desc>Three right-facing motion-specific cels drawn for the approved cat: sink at the hock before sitting; tuck the front paws before curling; follow a scent from chest height to the ground. Pixel-space ground is y=228. Never overlap legs or duplicate a paw.</desc>
+<defs>
+<g id="head" stroke-linejoin="round" stroke-linecap="round">
+<!-- At origin the jaw is at (0,0). The ears are carried with the head, not scaled up during a reaction. -->
+<path d="M-14 1 Q-20 -1 -23 -5 L-18 -5 L-24 -10 L-18 -9 Q-19 -14 -17 -18 Q-25 -30 -24 -39 Q-23 -43 -20 -41 L-7 -33 Q-5 -42 -4 -46 Q-3 -48 -1 -45 L7 -32 Q17 -31 23 -22 Q28 -20 32 -19 Q35 -18 33 -14 Q34 -10 29 -7 Q21 -2 17 2 L13 14 L-13 12Z" fill="#fff0dc" stroke="none"/><path d="M-14 1 Q-20 -1 -23 -5 L-18 -5 L-24 -10 L-18 -9 Q-19 -14 -17 -18 Q-25 -30 -24 -39 Q-23 -43 -20 -41 L-7 -33 Q-5 -42 -4 -46 Q-3 -48 -1 -45 L7 -32 Q17 -31 23 -22 Q28 -20 32 -19 Q35 -18 33 -14 Q34 -10 29 -7 Q21 -2 17 2 L15 7" fill="none" stroke="#987761" stroke-width="1.32"/>
+<path d="M-8 -32 L-4 -45 Q-3 -47 -1 -44 L6 -32Z" fill="#9d6e51" stroke="none"/>
+<path d="M-19 -21 Q-24 -33 -23 -39 Q-23 -41 -20 -39 L-10 -32 Q-15 -29 -19 -21Z" fill="#edb8a1" stroke="none"/>
+<path d="M12 -17 Q17 -26 22 -21 L24 -16 Q20 -21 18 -19 Q19 -16 21 -14 Q15 -14 12 -17Z" fill="#5d4639" stroke="none"/>
+<path d="M31 -18 Q36 -19 33 -16 L31 -15 L30 -17Z" fill="#d99b84" stroke="none"/>
+<path d="M31 -13 Q32 -11 29 -10 M29 -16 Q36 -17 42 -15 M29 -14 Q37 -12 41 -9" stroke="#aa8573" fill="none" stroke-width=".68"/>
+</g></defs>
+<g stroke="#997661" stroke-width="1.38" stroke-linejoin="round" stroke-linecap="round" fill="#fff0dc">
+<!-- Sitting breakdown. Rear-leg compression is a fold at the hock, not a whole-body squash. -->
+<g>
+ <path d="M101 171 Q108 175 115 184 Q123 195 118 202 Q114 208 114 214 Q113 219 120 220 Q126 221 126 225 Q126 227 121 227 L109 227 Q104 225 104 221 L99 202 Q93 197 90 186Z" fill="#e5cdb5"/>
+ <path d="M145 160 Q158 168 158 183 L158 216 Q159 220 163 221 Q167 222 166 226 L154 226 Q150 225 149 220 L139 185Z" fill="#e5cdb5"/>
+ <path d="M92 171 Q78 174 69 173 C48 171 40 157 39 144 C38 126 49 116 63 118 Q75 120 77 128 Q77 132 73 133 Q70 134 67 130 C61 122 50 126 47 136 C41 153 53 164 69 165 Q79 166 91 161Z"/>
+ <path d="M47 123 Q54 116 63 118 Q75 120 77 128 Q77 132 73 133 Q70 134 67 130 Q58 123 52 129 L54 125 L49 128 L51 125Z" fill="#a7775a" stroke="none"/>
+ <path d="M164 121 Q167 140 159 151 Q154 160 148 166 Q149 185 147 201 L146 216 Q147 219 152 221 Q156 223 155 226 Q152 228 142 227 Q138 226 138 220 L136 186 L134 175 Q118 180 109 178 Q116 187 113 197 Q111 204 102 212 L95 220 Q101 220 103 224 Q103 228 97 228 L82 228 Q78 227 81 222 Q86 216 86 208 Q78 202 79 190 Q79 180 89 166 Q93 158 105 155 Q119 152 126 149 Q141 144 147 128 L150 119Z"/>
+ <path d="M100 184 Q108 183 112 189 M83 225 Q83 223 85 222 M144 226 Q143 223 145 223" fill="none" stroke="#bb9983" stroke-width=".85"/>
+ <use xlink:href="#head" transform="translate(158 126) rotate(-4)"/>
+ <path d="M144 137 Q153 140 169 137 L165 147 L158 157 L146 145Z" fill="#fff0dc" stroke="none"/>
+</g>
+<!-- Loaf breakdown. Shoulder lowers over two already-folded paws; the face has not yet curled inward. -->
+<g transform="translate(256)">
+ <path d="M153 186 Q157 191 161 202 Q170 213 178 217 Q183 219 183 223 Q181 226 174 225 L160 223 Q150 218 146 213Z" fill="#e5cdb5"/>
+ <path d="M169 154 Q171 167 165 182 Q164 195 160 201 Q160 208 165 213 Q168 216 176 218 Q181 219 180 224 Q178 227 169 226 L148 225 Q140 223 133 223 Q100 230 82 220 Q66 214 66 199 Q64 178 82 163 Q93 152 110 153 C125 153 131 160 139 162 Q146 161 151 152Z"/>
+ <path d="M83 191 Q92 179 105 183 Q120 188 122 207 M144 219 Q149 214 159 213 M170 223 Q170 221 172 220" fill="none" stroke="#bc9982" stroke-width="1"/>
+ <path d="M78 201 Q69 206 73 214 Q81 224 111 221 L133 217 Q142 217 144 222 Q144 227 135 227 L111 228 C86 229 69 225 62 216 C55 206 60 198 65 194" />
+ <path d="M119 220 L131 217 Q143 215 144 222 Q144 227 136 227 L116 227 L120 225 L116 224 L120 222Z" fill="#a7775a" stroke="none"/>
+ <use xlink:href="#head" transform="translate(161 161) rotate(12) scale(.95)"/>
+ <path d="M145 168 Q153 173 169 173 L166 183 L157 185 L145 178Z" fill="#fff0dc" stroke="none"/>
+</g>
+<!-- Scent breakdown. Spine remains feline; lowering comes from neck plus a forward weight shift. -->
+<g transform="translate(512)">
+ <path d="M106 155 Q117 164 115 178 Q113 188 103 199 Q101 206 109 215 Q112 220 118 222 Q122 223 121 227 L111 227 Q108 227 105 222 L93 205 Q90 198 95 187 L98 162Z" fill="#e5cdb5"/>
+ <path d="M157 164 Q168 166 168 180 L168 213 Q168 220 176 220 Q181 222 179 226 L165 226 Q160 225 160 217 L152 183Z" fill="#e5cdb5"/>
+ <path d="M88 144 Q67 150 53 139 C34 125 31 105 37 91 C42 78 60 74 72 81 Q78 84 79 88 Q80 93 75 95 Q71 95 69 92 C59 83 47 86 44 96 C39 114 50 132 64 135 Q74 140 89 134Z"/>
+ <path d="M43 82 Q57 71 72 81 Q79 84 79 89 Q80 93 75 95 Q71 95 68 92 Q60 85 49 88 L51 84 L46 88 L48 84Z" fill="#a7775a" stroke="none"/>
+ <path d="M187 133 Q185 147 175 155 Q170 163 164 168 Q160 180 157 194 L156 216 Q157 220 162 221 Q167 223 165 227 L152 227 Q147 225 147 220 L146 189 L146 170 Q127 171 108 167 Q99 183 82 194 L72 215 Q70 222 76 222 Q81 223 79 227 L64 227 Q59 226 60 222 L64 200 Q65 194 69 188 Q72 180 71 174 Q72 155 83 141 Q95 128 111 129 Q134 128 148 137 Q160 142 175 133Z"/>
+ <path d="M75 194 Q83 191 87 187 M65 225 Q64 222 66 221 M154 225 Q153 223 155 222" fill="none" stroke="#bb9983" stroke-width=".9"/>
+ <use xlink:href="#head" transform="translate(185 143) rotate(31)"/>
+ <path d="M168 142 Q172 150 190 158 L179 165 L165 157 L160 151Z" fill="#fff0dc" stroke="none"/>
+</g><g transform="translate(768)">
+ <path d="M106 155 Q117 164 115 178 Q113 188 103 199 Q101 206 109 215 Q112 220 118 222 Q122 223 121 227 L111 227 Q108 227 105 222 L93 205 Q90 198 95 187 L98 162Z" fill="#e5cdb5"/>
+ <path d="M157 164 Q168 166 168 180 L168 213 Q168 220 176 220 Q181 222 179 226 L165 226 Q160 225 160 217 L152 183Z" fill="#e5cdb5"/>
+ <path d="M88 144 Q67 150 53 139 C34 125 31 105 37 91 C42 78 60 74 72 81 Q78 84 79 88 Q80 93 75 95 Q71 95 69 92 C59 83 47 86 44 96 C39 114 50 132 64 135 Q74 140 89 134Z"/>
+ <path d="M43 82 Q57 71 72 81 Q79 84 79 89 Q80 93 75 95 Q71 95 68 92 Q60 85 49 88 L51 84 L46 88 L48 84Z" fill="#a7775a" stroke="none"/>
+ <path d="M197 155 Q196 168 181 177 Q172 178 168 182 Q164 187 163 197 L164 216 Q157 220 162 221 Q167 223 165 227 L152 227 Q147 225 147 220 L150 194 L145 177 Q125 167 108 166 Q99 183 82 194 L72 215 Q70 222 76 222 Q81 223 79 227 L64 227 Q59 226 60 222 L64 200 Q65 194 69 188 Q72 180 71 174 Q72 155 83 141 Q95 128 111 129 Q137 129 151 145 Q168 155 186 151Z"/>
+ <path d="M75 194 Q83 191 87 187 M65 225 Q64 222 66 221 M154 225 Q153 223 155 222" fill="none" stroke="#bb9983" stroke-width=".9"/>
+ <use xlink:href="#head" transform="translate(193 165) rotate(48)"/>
+ <path d="M174 153 Q181 164 194 174 L183 177 L167 163 L164 157Z" fill="#fff0dc" stroke="none"/>
+</g><g transform="translate(1024)">
+ <path d="M137 167 Q151 170 154 189 L155 212 Q157 219 162 220 Q167 222 163 226 L153 226 Q147 224 147 218 L139 196Z" fill="#e5cdb5"/>
+ <path d="M157 125 Q160 140 153 156 Q147 170 145 185 L144 216 Q146 220 150 221 Q154 223 153 226 Q149 229 139 227 Q135 225 136 218 L134 190 Q130 190 125 188 Q130 207 119 216 Q119 220 124 221 Q128 224 124 227 L104 227 Q98 227 96 224 Q79 221 78 203 Q76 189 82 177 Q91 157 110 154 C128 151 136 145 144 129Z"/>
+ <path d="M91 204 Q91 187 102 179 Q111 174 118 182 M141 226 Q141 223 143 223" fill="none" stroke="#b59079" stroke-width="1"/>
+ <path d="M86 185 Q75 178 64 178 C47 178 43 189 47 198 Q51 209 66 213 Q80 218 88 210 Q91 206 88 203 Q86 200 80 204 Q74 209 62 202 C54 198 52 191 57 187 C62 183 73 185 80 192"/>
+ <path d="M69 207 Q75 208 80 204 Q88 198 90 204 Q92 210 84 214 Q77 217 66 214 L71 213 L67 211 L71 211Z" fill="#a7775a" stroke="none"/>
+ <use xlink:href="#head" transform="translate(151 124) rotate(-7)"/>
+ <path d="M137 134 Q148 137 164 133 L160 146 L151 155 L138 145Z" fill="#fff0dc" stroke="none"/>
+</g>
+<g transform="translate(1280)">
+ <path d="M150 177 Q152 185 154 198 L158 214 Q162 218 168 219 Q173 221 170 225 L155 225 Q148 223 147 217 L139 190Z" fill="#e5cdb5"/>
+ <path d="M164 149 Q166 163 159 176 Q155 189 153 195 Q152 207 156 215 Q159 220 164 220 Q169 220 168 224 Q166 227 154 226 L145 225 Q140 222 138 212 L132 199 Q131 218 119 222 Q108 229 90 224 Q75 221 73 205 Q71 179 92 161 Q105 150 122 153 Q137 155 148 144Z"/>
+ <path d="M83 194 Q89 176 101 177 Q115 177 119 193 M145 215 Q146 219 152 222 M158 225 Q157 223 159 222" fill="none" stroke="#bd9982" stroke-width=".9"/>
+ <path d="M80 198 Q67 202 68 214 C68 222 84 227 98 227 L118 227 Q125 228 129 224 Q132 219 127 218 L105 219 Q82 221 78 211 Q76 208 79 206"/>
+ <path d="M108 219 L123 218 Q131 216 130 222 Q130 227 121 227 L104 227 L109 224 L106 223 L110 222Z" fill="#a7775a" stroke="none"/>
+ <use xlink:href="#head" transform="translate(156 148) rotate(27) scale(.97)"/>
+ <path d="M142 155 Q149 161 163 165 L158 176 L145 173 L136 165Z" fill="#fff0dc" stroke="none"/>
+</g></g></svg>

@@ -22,7 +22,7 @@ import java.util.Set;
 public final class Store {
     private Store() {}
     private static final String PREF="haru_diary_v1", SCHEDULES="schedules", DAY="day:";
-    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
 
     public static String today() { return LocalDate.now().toString(); }
 
@@ -43,6 +43,14 @@ public final class Store {
     }
     private static void put(SharedPreferences prefs, String key, String value) {
         if (!prefs.edit().putString(key, value).commit()) throw new IllegalStateException("기기에 기록을 저장하지 못했어요.");
+    }
+
+    // Game feedback and diary edits share the same commit, including edits from notifications.
+    private static void putDay(Context c, String day, JSONObject row, int beforeMask) {
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor edit = p.edit().putString(DAY + day, row.toString());
+        VillageProgress.accompanyDiaryWrite(p, edit, day, beforeMask | VillageProgress.recordedCategories(row));
+        if (!edit.commit()) throw new IllegalStateException("기기에 기록을 저장하지 못했어요.");
     }
 
     /** Returns a fresh snapshot; callers must use a write method to persist changes. */
@@ -80,6 +88,7 @@ public final class Store {
     public static synchronized void updateDay(Context c,String day,JSONObject patch) {
         if (patch==null) return;
         JSONObject current=getDay(c,day);
+        int beforeMask=VillageProgress.recordedCategories(current);
         try {
             Iterator<String> keys=patch.keys();
             while (keys.hasNext()) {
@@ -89,7 +98,7 @@ public final class Store {
                 validate(k,v);
                 if (v==null || v==JSONObject.NULL) current.remove(k); else current.put(k,v);
             }
-            put(prefs(c),DAY+day,current.toString());
+            putDay(c,day,current,beforeMask);
         } catch (JSONException e) { throw unreadable(); }
     }
 
@@ -101,6 +110,7 @@ public final class Store {
         if (!taken && !"skipped".equals(status)) throw new IllegalArgumentException("복약 상태를 확인해 주세요.");
         if (taken && (hour<0 || hour>23)) throw new IllegalArgumentException("복약 시간을 확인해 주세요.");
         JSONObject current=getDay(c,day);
+        int beforeMask=VillageProgress.recordedCategories(current);
         try {
             JSONObject rec=new JSONObject().put("scheduleId",scheduleId)
                     .put("label",label==null?"복약":label).put("status",status);
@@ -112,14 +122,16 @@ public final class Store {
             }
             rows.put(rec);
             current.put("meds",rows);
-            put(prefs(c),DAY+day,current.toString());
+            putDay(c,day,current,beforeMask);
         } catch (JSONException e) { throw unreadable(); }
     }
 
     /** Undo one explicit medication record; a missing entry is not a skipped dose. */
     public static synchronized void removeMedication(Context c,String day,String scheduleId) {
         if(scheduleId==null||scheduleId.trim().isEmpty()) throw new IllegalArgumentException("복약 항목이 없어요.");
-        JSONObject current=getDay(c,day);JSONArray old=current.optJSONArray("meds");if(old==null)return;
+        JSONObject current=getDay(c,day);
+        int beforeMask=VillageProgress.recordedCategories(current);
+        JSONArray old=current.optJSONArray("meds");if(old==null)return;
         JSONArray kept=new JSONArray();boolean removed=false;
         try{
             for(int j=0;j<old.length();j++){
@@ -129,7 +141,7 @@ public final class Store {
             }
             if(!removed)return;
             if(kept.length()==0)current.remove("meds");else current.put("meds",kept);
-            put(prefs(c),DAY+day,current.toString());
+            putDay(c,day,current,beforeMask);
         }catch(JSONException ex){throw unreadable();}
     }
 

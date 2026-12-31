@@ -18,8 +18,10 @@ import org.json.JSONObject;
 
 /** A private, browsable field journal. The paper PDF is composed only on explicit share. */
 public final class ReportActivity extends Activity {
-    private static final int CREAM=0xfff8f4eb, WHITE=0xfffffcf6, INK=0xff383b36, QUIET=0xff5e615a,
-        SAGE=0xffe5eddf, FOREST=0xff395949, RULE=0xffd6d5c8;
+    // The report is a leaf from the forest journal, not a second visual identity.
+    private static final int CREAM=HomeUi.PAPER, WHITE=HomeUi.CARD, INK=HomeUi.INK, QUIET=HomeUi.QUIET,
+        SAGE=HomeUi.SAGE, FOREST=HomeUi.LEAF, RULE=0xffd9d1bf, COCOA=0xff66554c,
+        PLOT_PAPER=0xfff5f1e4, LILAC=HomeUi.LILAC, PLUM=HomeUi.PLUM;
     private static final String SHARE="진료용 PDF 만들고 공유";
     private static final String[] MODES={"마음","수면","산책·햇빛"};
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -48,18 +50,28 @@ public final class ReportActivity extends Activity {
     @Override protected void onDestroy(){worker.shutdown();super.onDestroy();}
     private void load(){periodKey=start+"/"+end;data=ReportData.load(this,start,end);}
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    private boolean roomyText(){return getResources().getConfiguration().fontScale>=1.4f;}
+    private boolean roomyText(){return getResources().getConfiguration().fontScale>=1.35f;}
+    private boolean narrow(){return getResources().getConfiguration().screenWidthDp<340;}
     private LinearLayout col(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.VERTICAL);return v;}
     private LinearLayout row(){LinearLayout v=new LinearLayout(this);v.setOrientation(LinearLayout.HORIZONTAL);v.setGravity(Gravity.CENTER_VERTICAL);return v;}
     private void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
     private void space(LinearLayout p,int value){Space v=new Space(this);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);p.addView(v,1,dp(value));}
     private void line(LinearLayout p){View v=new View(this);v.setBackgroundColor(RULE);p.addView(v,-1,dp(1));}
     private void weighted(LinearLayout host,View v){host.addView(v,new LinearLayout.LayoutParams(0,-2,1));}
-    private GradientDrawable fill(int col,int radius){GradientDrawable d=new GradientDrawable();d.setColor(col);d.setCornerRadius(dp(radius));return d;}
+    private GradientDrawable fill(int col,int radius){return fill(col,radius,false);}
+    private GradientDrawable fill(int col,int radius,boolean stroke){GradientDrawable d=new GradientDrawable();d.setColor(col);d.setCornerRadius(dp(radius));if(stroke)d.setStroke(dp(1),RULE);return d;}
+    private RippleDrawable surface(int col,int radius,boolean outlined){
+        android.graphics.drawable.StateListDrawable content=new android.graphics.drawable.StateListDrawable();
+        GradientDrawable focused=fill(col,radius,false);focused.setStroke(dp(2),FOREST);
+        content.addState(new int[]{android.R.attr.state_focused},focused);
+        content.addState(new int[]{}, fill(col,radius,outlined));
+        return new RippleDrawable(ColorStateList.valueOf(0x26385a49), content,fill(Color.WHITE,radius));
+    }
     private TextView txt(String s,int sz,int color,boolean strong){
         TextView t=new TextView(this);t.setText(s);t.setTextSize(sz);t.setTextColor(color);
         t.setTypeface(Typeface.create(strong?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
-        t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);t.setIncludeFontPadding(true);
+        t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        t.setTextLocale(Locale.KOREAN);t.setIncludeFontPadding(true);
         return t;
     }
     private void head(LinearLayout p,String title,int sz){
@@ -67,43 +79,52 @@ public final class ReportActivity extends Activity {
     }
     private Button btn(String title,int fg,int bg,int radius,Runnable click){
         Button b=new Button(this);b.setText(title);b.setAllCaps(false);b.setTextColor(fg);b.setTextSize(15);b.setGravity(Gravity.CENTER);
-        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setStateListAnimator(null);b.setMinWidth(0);b.setMinimumWidth(0);
+        b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setStateListAnimator(null);b.setMinWidth(dp(48));b.setMinimumWidth(dp(48));b.setLetterSpacing(0);
         b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));pad(b,5,5);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2444614e),fill(bg,radius),null));b.setOnClickListener(v->click.run());return b;
+        b.setBackground(surface(bg,radius,false));b.setOnClickListener(v->click.run());return b;
     }
     private void chip(LinearLayout group,String s,boolean active,String desc,Runnable action){
-        Button b=btn(s,active?Color.WHITE:INK,active?FOREST:Color.TRANSPARENT,13,action);
-        b.setSelected(active);b.setContentDescription(desc+(active?", 선택됨":""));weighted(group,b);
+        Button b=btn(s,active?FOREST:QUIET,active?SAGE:WHITE,10,action);
+        b.setBackground(surface(active?SAGE:WHITE,10,!active));
+        b.setTextSize(14);
+        b.setSelected(active);b.setContentDescription(desc+(active?", 선택됨":""));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(group.getChildCount()>0)lp.setMarginStart(dp(8));group.addView(b,lp);
     }
     private void render(){
         LinearLayout outer=col();outer.setBackgroundColor(CREAM);setContentView(outer);
         outer.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});outer.requestApplyInsets();
-        LinearLayout top=row();pad(top,16,2);
-        Button back=btn("‹",INK,Color.TRANSPARENT,24,this::finish);back.setTextSize(30);back.setContentDescription("이전 화면");top.addView(back,new LinearLayout.LayoutParams(dp(48),-2));
+        LinearLayout top=row();pad(top,12,2);
+        ImageButton back=new ImageButton(this);back.setImageDrawable(new HomeGlyph("chevron-left",COCOA,dp(24)));
+        back.setScaleType(ImageView.ScaleType.CENTER);back.setContentDescription("이전 화면");back.setBackground(surface(Color.TRANSPARENT,24,false));
+        back.setOnClickListener(v->finish());top.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
         TextView brand=txt("하루리듬",15,INK,true);brand.setGravity(Gravity.CENTER);weighted(top,brand);
         View opposing=new View(this);opposing.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);top.addView(opposing,dp(48),1);
-        outer.addView(top);line(outer);
+        outer.addView(top);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);outer.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        body=col();pad(body,22,18);scroll.addView(body);
-        LinearLayout hero=row();LinearLayout intro=col();head(intro,"나의 리듬 보고서",28);space(intro,3);
-        intro.addView(txt("PDF에는 그래프와 날짜별 기록, 복약 이름·시각을 담아요.",14,QUIET,false));weighted(hero,intro);
-        int catArt=getResources().getIdentifier("haru_cat_portrait","drawable",getPackageName());
-        if(catArt!=0&&!roomyText()){ImageView companion=new ImageView(this);companion.setImageResource(catArt);companion.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            companion.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);hero.addView(companion,dp(58),dp(58));}
-        body.addView(hero);space(body,16);
-        LinearLayout period=row();period.setBackground(fill(0xffe9e7dd,15));pad(period,2,2);
+        body=col();pad(body,narrow()?16:22,8);
+        FrameLayout sheet=new FrameLayout(this);FrameLayout.LayoutParams centered=new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels,dp(660)),-2,Gravity.CENTER_HORIZONTAL);
+        sheet.addView(body,centered);scroll.addView(sheet,new ScrollView.LayoutParams(-1,-2));
+        LinearLayout hero=row();
+        TextView title=txt("나의 리듬 보고서",28,COCOA,true);HaruTypography.apply(title,roomyText()?29:34);
+        if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);weighted(hero,title);
+        if(!roomyText()){ImageView companion=new ImageView(this);companion.setImageResource(R.drawable.hr_sheet_cat);companion.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            companion.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            hero.addView(companion,dp(56),dp(56));}
+        body.addView(hero);space(body,1);
+        body.addView(txt("진료 전에 날짜별 기록과 그래프를 펼쳐 봐요.",14,QUIET,false));space(body,20);
+        LinearLayout period=row();
         for(final int n:new int[]{7,14,30})chip(period,n+"일",preset==n,"최근 "+n+"일",()->{if(!busy)range(end.minusDays(n-1),end,n);});
         chip(period,"직접",preset==0,"기간 직접 선택",()->{if(!busy)pickStart();});body.addView(period);
-        space(body,13);periodLedger();int dockAfterPeriod=body.getChildCount();
-        space(body,18);line(body);space(body,16);
+        space(body,14);periodLedger();int dockAfterPeriod=body.getChildCount();
+        space(body,22);
         if(data.rows.isEmpty()){
             head(body,"아직 펼칠 기록이 없어요",20);space(body,4);
             body.addView(txt("다른 기간을 골라 보세요. 날짜가 비어 있어도 괜찮아요.",15,QUIET,false));
         }else{
-            chartStack=col();body.addView(chartStack);renderCharts();space(body,18);line(body);space(body,16);
+            chartStack=col();body.addView(chartStack);renderCharts();space(body,22);line(body);space(body,18);
             head(body,"복약 자기기록",20);space(body,4);
             body.addView(txt(data.dayCount+"일 중 "+data.medicationDays+"일에 복약 기록이 있어요.",14,QUIET,false));space(body,9);
-            body.addView(txt("복용 "+data.taken+"건   ·   미복용 기록 "+data.skipped+"건",17,INK,true));space(body,4);
+            body.addView(txt("복용 "+data.taken+"건    /    미복용 기록 "+data.skipped+"건",16,INK,true));space(body,4);
             body.addView(txt("복약 기록 없는 날 "+(data.dayCount-data.medicationDays)+"일. 기록하지 않은 날의 복용 여부는 알 수 없어요.",13,QUIET,false));space(body,20);
             line(body);space(body,14);details=col();body.addView(details);renderDetails();space(body,12);
             body.addView(txt("수치는 기록을 되돌아보기 위한 것이며 진단이나 복약 지시가 아니에요.",12,QUIET,false));
@@ -115,42 +136,63 @@ public final class ReportActivity extends Activity {
             include.setOnCheckedChangeListener((v,yes)->{notes=yes;refreshShare();});dock.addView(include);
         }
         share=btn(SHARE,Color.WHITE,FOREST,14,this::sharePdf);share.setTextSize(16);dock.addView(share);
+        share.setContentDescription("진료용 PDF 만들고 공유");
         shareHint=txt("",12,QUIET,false);shareHint.setGravity(Gravity.CENTER);dock.addView(shareHint);
         // At large font sizes or in landscape, keep the entire journal scrollable.
         if(roomyText()||getResources().getConfiguration().screenHeightDp<510){
             dock.setBackgroundColor(CREAM);pad(dock,0,10);body.addView(dock,dockAfterPeriod);
-        }else{line(outer);outer.addView(dock);}
+        }else{
+            line(outer);
+            FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(WHITE);
+            frame.addView(dock,new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels,dp(660)),-2,Gravity.CENTER_HORIZONTAL));outer.addView(frame);
+        }
         refreshShare();int target=scrollY;scroll.post(()->scroll.scrollTo(0,target));
     }
     private void periodLedger(){
-        TextView title=txt(ReportData.period(start,end),16,INK,true);body.addView(title);
-        body.addView(txt("전체 "+data.dayCount+"일 중 "+data.rows.size()+"일 기록",14,QUIET,false));
-        // A small, non-evaluative ledger of ink marks. It only visualizes presence, not a streak.
+        // Calendar paper, not a progress meter. Filled circles mean an entry exists, not a good day.
+        LinearLayout leaf=col();leaf.setBackground(fill(PLOT_PAPER,12,true));pad(leaf,12,10);
+        TextView title=txt(ReportData.period(start,end),16,COCOA,true);leaf.addView(title);space(leaf,3);
+        leaf.addView(txt("전체 "+data.dayCount+"일 중 "+data.rows.size()+"일 기록",14,QUIET,false));
         if(data.dayCount<=31){
-            space(body,8);LinearLayout marks=row();marks.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            space(leaf,8);LinearLayout marks=row();marks.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             for(LocalDate d=start;!d.isAfter(end);d=d.plusDays(1)){
-                View ink=new View(this);ink.setBackground(fill(data.rows.containsKey(d)?0xff849a84:0xffe1ded2,3));
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(5),1);if(!d.equals(start))lp.leftMargin=dp(2);marks.addView(ink,lp);
-            }body.addView(marks);
+                LinearLayout mark=col();mark.setGravity(Gravity.CENTER);
+                View dot=new View(this);GradientDrawable stamp=fill(data.rows.containsKey(d)?FOREST:Color.TRANSPARENT,30,false);
+                stamp.setStroke(dp(1),data.rows.containsKey(d)?FOREST:0xffa49d8a);dot.setBackground(stamp);
+                int size=data.dayCount<=7?11:data.dayCount<=14?8:5;
+                mark.addView(dot,new LinearLayout.LayoutParams(dp(size),dp(size)));
+                if(data.dayCount<=7&&!roomyText()){TextView day=txt(Integer.toString(d.getDayOfMonth()),12,COCOA,false);day.setGravity(Gravity.CENTER);mark.addView(day);}
+                marks.addView(mark,new LinearLayout.LayoutParams(0,-2,1));
+            }leaf.addView(marks);
         }
+        body.addView(leaf);
     }
     private void renderCharts(){
-        chartStack.removeAllViews();head(chartStack,"기록의 흐름",20);space(chartStack,8);
-        LinearLayout tabs=row();tabs.setBackground(fill(SAGE,15));pad(tabs,2,2);
+        chartStack.removeAllViews();head(chartStack,"기록의 흐름",20);space(chartStack,6);
+        LinearLayout tabs=row();
         for(int i=0;i<MODES.length;i++){final int target=i;
-            chip(tabs,MODES[i],mode==i,MODES[i]+" 그래프",()->{if(mode!=target){mode=target;renderCharts();}});}
-        chartStack.addView(tabs);space(chartStack,10);
+            Button b=btn(MODES[i],mode==i?PLUM:QUIET,mode==i?LILAC:Color.TRANSPARENT,14,()->{if(mode!=target){mode=target;renderCharts();}});
+            b.setTextSize(14);b.setSelected(mode==i);b.setContentDescription(MODES[i]+" 그래프"+(mode==i?", 선택됨":""));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(i>0)lp.setMarginStart(dp(8));tabs.addView(b,lp);
+        }
+        chartStack.addView(tabs);space(chartStack,12);
         String[] keys=ReportChart.KEYS[mode];
+        // Plots occupy one contiguous, ruled journal leaf. Data remains legible in the system font.
+        LinearLayout plots=col();plots.setBackground(fill(WHITE,12,true));pad(plots,12,11);
         for(int i=0;i<keys.length;i++){
             String key=keys[i],name=ReportChart.NAMES[mode][i];int n=data.count(key);
-            LinearLayout stats=row();pad(stats,0,2);TextView metric=txt(name,16,INK,true);weighted(stats,metric);
-            TextView val=txt(n==0?"미기록":data.mean(key,mode==0?"점":"분"),17,ReportChart.INK[i],true);stats.addView(val);chartStack.addView(stats);
-            if(n>0){chartStack.addView(txt("기록한 "+n+"일의 평균 · 전체 "+data.dayCount+"일",12,QUIET,false));
-                ReportChart mini=new ReportChart(this,data,mode,i);chartStack.addView(mini,new LinearLayout.LayoutParams(-1,dp(88)));
-            }else{chartStack.addView(txt("이 기간에는 "+name+" 기록이 없어요.",13,QUIET,false));}
-            if(i<keys.length-1){space(chartStack,7);line(chartStack);space(chartStack,7);}
+            TextView metric=txt(name,16,INK,true);TextView val=txt(n==0?"미기록":data.mean(key,mode==0?"점":"분"),17,ReportChart.INK[i],true);
+            if(Build.VERSION.SDK_INT>=28)metric.setAccessibilityHeading(true);
+            if(roomyText()||narrow()){plots.addView(metric);plots.addView(val);}
+            else{LinearLayout stats=row();weighted(stats,metric);stats.addView(val);plots.addView(stats);}
+            if(n>0){
+                plots.addView(txt("기록한 "+n+"일의 평균 (전체 "+data.dayCount+"일)",12,QUIET,false));
+                space(plots,4);
+                ReportChart mini=new ReportChart(this,data,mode,i);plots.addView(mini,new LinearLayout.LayoutParams(-1,dp(roomyText()?108:mode==ReportChart.SLEEP?102:86)));
+            }else{plots.addView(txt("이 기간에는 "+name+" 기록이 없어요.",13,QUIET,false));}
+            if(i<keys.length-1){space(plots,10);line(plots);space(plots,12);}
         }
-        space(chartStack,5);
+        chartStack.addView(plots);space(chartStack,7);
         String explain=mode==0?"기분은 1 아주 가라앉음, 3 평소, 5 아주 들뜸이에요. 에너지와 흥미·즐거움은 1 낮음, 5 높음이에요.":mode==1?"직접 남긴 수면 시간이에요. 취침·기상 시각은 날짜별 원기록에서 볼 수 있어요.":"산책과 햇빛은 각각 기록해요. 기록한 0분과 빈 날은 달라요.";
         chartStack.addView(txt(explain+" 기록 없는 날은 선을 잇지 않아요.",13,QUIET,false));
     }
@@ -182,8 +224,9 @@ public final class ReportActivity extends Activity {
     private void refreshShare(){
         if(share==null||shareHint==null)return;
         boolean any=notes?!data.rows.isEmpty():data.measuredDays>0;
-        share.setText(busy?"PDF 만드는 중…":SHARE);share.setEnabled(!busy&&any);share.setAlpha(share.isEnabled()?1f:.52f);
-        shareHint.setText(!any&&data.noteDays>0?"메모만 있는 기간이에요. 포함할 때만 공유할 수 있어요.":!any?"기록이 있는 기간을 골라 주세요.":"공유할 앱을 직접 선택해요. 받은 앱에는 사본이 남아요.");
+        share.setText(busy?"PDF 만드는 중…":SHARE);share.setEnabled(!busy&&any);share.setBackground(surface(share.isEnabled()?FOREST:0xffe4e5dc,14,false));share.setTextColor(share.isEnabled()?Color.WHITE:QUIET);
+        share.setContentDescription(busy?"PDF 만드는 중":SHARE);
+        shareHint.setText(!any&&data.noteDays>0?"메모만 있는 기간이에요. 포함할 때만 공유할 수 있어요.":!any?"기록이 있는 기간을 골라 주세요." :"그래프와 날짜별 복약 기록을 포함해요. 공유한 사본은 받은 앱에 남아요.");
     }
     private void sharePdf(){
         if(busy || (notes?data.rows.isEmpty():data.measuredDays==0))return;

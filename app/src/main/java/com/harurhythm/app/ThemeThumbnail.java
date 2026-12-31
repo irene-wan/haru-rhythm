@@ -11,7 +11,7 @@ final class ThemeThumbnail extends View {
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     final RectF dst=new RectF(); final Path mask=new Path();
     ThemeThumbnail(Context c,VillageTheme t){super(c);theme=t;Bitmap b=null;
-        for(String ext:new String[]{".webp",".png"})try(InputStream in=c.getAssets().open("villages/"+t.id+"/scene"+ext)){
+        for(String ext:new String[]{".webp",".png"})try(InputStream in=c.getAssets().open("villages/"+(t==VillageTheme.A?"a-home":t.id)+"/scene"+ext)){
             BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=8;opts.inScaled=false;b=BitmapFactory.decodeStream(in,null,opts);if(b!=null)break;
         }catch(IOException ignored){}
         thumb=b;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);

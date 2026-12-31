@@ -15,7 +15,7 @@ final class VillageMap {
         Wisp(String type,float x,float y){this.type=type;this.x=x;this.y=y;}
     }
     final float focusX,focusY,zoom,visibleWidth,aspect,topY,bottomY,topScale,bottomScale;
-    final int start;final String[] onTop;
+    final int start;final String[] onTop; final boolean fitComposition;
     final VillagePaths.Point[] p;final boolean[][] edge;final int[] min;
     final Map<String,Integer> targets=new HashMap<>();
     final Map<String,RectF> hotspots=new HashMap<>();
@@ -38,7 +38,7 @@ final class VillageMap {
         float n=j!=null?(float)j.optDouble(k,d):d;return Float.isFinite(n)?clip(n,lo,hi):d;
     }
     VillageMap(JSONObject game,VillageArt art){
-        aspect=art.scene==null?1.5f:art.scene.getHeight()/(float)art.scene.getWidth();
+        fitComposition=art.courtyard;aspect=art.scene==null?1.5f:art.scene.getHeight()/(float)art.scene.getWidth();
         JSONObject c=game==null?null:game.optJSONObject("camera");
         focusX=v(c,"x",.49f,0,1);focusY=v(c,"y",Math.max(.44f,art.y-.13f),0,1);
         zoom=v(c,"zoom",1.37f,1f,3f);visibleWidth=v(c,"visibleWidth",0,0,1);

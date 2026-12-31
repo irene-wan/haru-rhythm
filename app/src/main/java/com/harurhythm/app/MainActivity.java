@@ -151,12 +151,28 @@ public class MainActivity extends Activity {
         seenEarned=state.earned;
     }
     /** The map itself responds to taps; these controls expose the same exploration without precision gestures. */
-    private void worldTools(FrameLayout map,VillageSceneView scene,boolean tea,boolean water,View head,View rail){
+    private void worldTools(FrameLayout map,VillageSceneView scene,boolean tea,boolean water,LinearLayout head,View rail){
         LinearLayout bar=u.row();bar.setBackground(u.bg(water?0xea273e58:0xedfcfaf0,24,false));
         int ink=water?Color.WHITE:theme.ink;
         TextView browse=u.button("둘러보기",Color.TRANSPARENT,ink,scene::exploreNextPlace);browse.setTextSize(12);u.pad(browse,8,2);
-        u.startIcon(browse,"path",ink,15,4);browse.setContentDescription("다음 장소 둘러보기");bar.addView(browse);
-        View rule=new View(this);rule.setBackgroundColor(water?0x80ffffff:0x553e443b);bar.addView(rule,new LinearLayout.LayoutParams(u.dp(1),u.dp(14)));
+        u.startIcon(browse,"path",ink,15,4);browse.setContentDescription("다음 장소 둘러보기");if(!tea)bar.addView(browse);
+        View rule=new View(this);rule.setBackgroundColor(water?0x80ffffff:0x553e443b);if(!tea)bar.addView(rule,new LinearLayout.LayoutParams(u.dp(1),u.dp(14)));
+        if(tea){
+            TextView portal=u.button("",Color.TRANSPARENT,ink,scene::toggleOverview);
+            portal.setTextSize(12);u.pad(portal,6,2);portal.setMinWidth(u.dp(48));
+            boolean compact=getResources().getConfiguration().fontScale>1.25f||getResources().getConfiguration().screenWidthDp<340;
+            if(compact){
+                // Keep the large-type wordmark accessible; do not shrink the map switch's label.
+                // This row takes layout space, not Canvas pixels, so none of the art is obscured.
+                LinearLayout strip=u.row();strip.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);strip.setBackgroundColor(theme.paper);
+                u.pad(strip,8,0);strip.addView(portal);root.addView(strip,root.indexOfChild(map),new LinearLayout.LayoutParams(-1,-2));
+            }else head.addView(portal,1);
+            scene.setCameraStateListener(()->{
+                boolean courtyard=scene.isCourtyard();portal.setText(courtyard?"마을 전체":"찻집 앞");
+                if(compact)u.startIcon(portal,courtyard?"overview":"nearby",ink,16,3);
+                portal.setContentDescription(courtyard?"마을 전체 보기":"찻집 앞 돌아가기");
+            });
+        }else {
         android.widget.ImageButton camera=new android.widget.ImageButton(this);camera.setScaleType(android.widget.ImageView.ScaleType.CENTER);
         u.click(camera,Color.TRANSPARENT,24,()->{
             scene.toggleOverview();camera.announceForAccessibility(scene.isOverview()?"마을을 넓게 봐요":"가까운 풍경을 봐요");});
@@ -165,8 +181,9 @@ public class MainActivity extends Activity {
             boolean wide=scene.isOverview();camera.setImageDrawable(u.glyph(wide?"nearby":"overview",ink,17));
             camera.setContentDescription(wide?"고양이 가까이 보기":"마을 전체 보기");
         });bar.addView(camera,new LinearLayout.LayoutParams(u.dp(48),u.dp(48)));
+        }
         FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END);
-        bp.setMarginEnd(u.dp(10));bp.topMargin=u.dp(water?78:8);map.addView(bar,bp);
+        bp.setMarginEnd(u.dp(10));bp.topMargin=u.dp(water?78:8);if(!tea)map.addView(bar,bp);
         if(water)head.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int y=b+u.dp(3);if(bp.topMargin!=y){bp.topMargin=y;bar.setLayoutParams(bp);}});
         // Selection reveals an optional, explicit entry to the diary. Walking and greeting never write a record.
         LinearLayout place=u.row();place.setOrientation(LinearLayout.HORIZONTAL);place.setBackground(u.bg(theme.paper,14,true));
@@ -179,7 +196,7 @@ public class MainActivity extends Activity {
         scene.setInteractionListener((id,title)->{
             final String kind="flowerbed".equals(id)?"WALK":"starter".equals(id)?"MOOD":"NOTE";
             final String what="WALK".equals(kind)?"산책 기록":"MOOD".equals(kind)?"마음 기록":"메모 쓰기";
-            String here="starter".equals(id)?(tea?"찻집":water?"책방":"섬"):"flowerbed".equals(id)?"꽃밭":"이곳";
+            String here="starter".equals(id)?(tea?"찻집":water?"책방":"섬"):"flowerbed".equals(id)?"꽃밭":"tea_table".equals(id)?"찻상":"이곳";
             enter.setText(here+"에서 "+what+"  ›");enter.setContentDescription(title+"에서 "+what+" 열기");
             enter.setMaxWidth(Math.max(u.dp(120),map.getWidth()-u.dp(78)));
             enter.setOnClickListener(v->{if("WALK".equals(kind))quick("WALK","manual_walk","산책과 햇빛",17);
@@ -260,6 +277,7 @@ public class MainActivity extends Activity {
         TextView note=u.text("복약·마음·수면·산책을 기록하면 하루에 종류별로 한 장씩 남아요. 점수나 복용 여부는 상관없고, 쉬는 날에도 마을은 그대로예요.",14,HomeUi.QUIET,false);
         u.space(sheet.list,10);sheet.list.addView(note);
         if(activeScene!=null){
+            if(theme==VillageTheme.A)sheet.row("path","다음 장소 둘러보기","마을을 걸으며 한 곳씩 들러요.","둘러보기",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.exploreNextPlace();});
             u.space(sheet.list,12);sheet.row("cat","꼬리붓에게 인사","고양이를 직접 눌러도 반응해요.","인사",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.greetCat();});
             sheet.row("overview","처음 시점으로","길을 끌어 둘러본 뒤 제자리로 돌아와요.","돌아가기",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.resetCamera();});
         }

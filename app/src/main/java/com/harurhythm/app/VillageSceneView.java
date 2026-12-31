@@ -17,13 +17,13 @@ import android.view.accessibility.AccessibilityNodeInfo;
 public final class VillageSceneView extends View {
     static final String[] PLACES={"꼬리붓","찻집 터","들꽃밭","우편 오두막","나무다리","유리 온실","연못 독서터","마을 장터"};
     private static final int ACTION_BASE=0x014d7200,FRAME_MS=33;
-    private static final String[] PLACE_IDS={"cat","starter","stage2","stage3","stage4","stage5","stage6","stage7","flowerbed","lantern","bench"};
+    private static final String[] PLACE_IDS={"cat","starter","stage2","stage3","stage4","stage5","stage6","stage7","flowerbed","lantern","bench","tea_table"};
     public interface InteractionListener { void onPlaceSelected(String id,String title); }
     private InteractionListener listener;
     private Runnable clearSelection,cameraChanged;private boolean publishedOverview;
-    final VillageArt art;
-    final VillageWalk actor;
-    final VillageCamera camera;
+    VillageArt art;
+    VillageWalk actor;
+    VillageCamera camera;
     private final VillageCatRenderer cats;
     private final Rect visible=new Rect();
     private final RectF dest=new RectF();
@@ -51,24 +51,45 @@ public final class VillageSceneView extends View {
     VillageSceneView(Context c,VillageTheme theme){
         super(c);prefs=c.getSharedPreferences("ui",Context.MODE_PRIVATE);access=c.getSystemService(AccessibilityManager.class);
         density=getResources().getDisplayMetrics().density;slop=ViewConfiguration.get(c).getScaledTouchSlop();
-        art=VillageArt.load(c,theme);cats=VillageCatRenderer.body(c);camera=new VillageCamera(art.game);
-        actor=new VillageWalk(art.game.makeGraph(),art.game.start);ink=new VillageAtmosphere(getResources(),art.theme);
+        cats=VillageCatRenderer.body(c);
+        enterPlate(theme==VillageTheme.A?VillageArt.home(c):VillageArt.load(c,theme),false);ink=new VillageAtmosphere(getResources(),art.theme);
         setClickable(true);setFocusable(true);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         setProgress(VillageProgress.snapshot(c));ready=true;
     }
-    public void setCameraStateListener(Runnable r){cameraChanged=r;publishedOverview=camera.overview;if(r!=null)r.run();}
-    private void updateMode(){if(publishedOverview!=camera.overview){publishedOverview=camera.overview;if(cameraChanged!=null)cameraChanged.run();}}
+    private void enterPlate(VillageArt next,boolean wide){
+        art=next;camera=new VillageCamera(art.game);camera.update(getWidth(),getHeight());
+        if(wide)camera.showAll();
+        actor=new VillageWalk(art.game.makeGraph(),art.game.start);actor.map.stage=stage;
+        actor.left=art.courtyard;
+        follow=false;gesture=false;drag=false;pinched=false;selected="";arrival="";notice="";
+        markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+10;walkCount=0;
+        clearChip();
+    }
+    boolean isCourtyard(){return art.courtyard;}
+    private void enterWorld(){
+        if(!art.courtyard)return;
+        enterPlate(VillageArt.load(getContext(),VillageTheme.A),true);describe();updateMode();invalidate();
+    }
+    private void enterCourtyard(){
+        enterPlate(VillageArt.home(getContext()),false);describe();updateMode();invalidate();
+    }
+    public void setCameraStateListener(Runnable r){cameraChanged=r;publishedOverview=isOverview();if(r!=null)r.run();}
+    private void updateMode(){if(publishedOverview!=isOverview()){publishedOverview=isOverview();if(cameraChanged!=null)cameraChanged.run();}}
     public void setOnSelectionCleared(Runnable r){clearSelection=r;}
     private void clearChip(){if(clearSelection!=null)clearSelection.run();}
     public void setInteractionListener(InteractionListener l){listener=l;}
     public void setProgress(VillageProgress.Snapshot s){
         if(s==null)return;int old=stage;stage=Math.min(7,Math.max(1,s.stage));actor.map.stage=stage;
         decos=(s.hasDecoration("flowerbed")?1:0)|(s.hasDecoration("lantern")?2:0)|(s.hasDecoration("bench")?4:0);
-        setContentDescription(art.theme.name+", "+stage+"단계. "+art.placeName(stage)+
+        if(ready&&stage>old&&camera.width>0){
+            if(art.courtyard)enterWorld();else camera.showAll();follow=false;updateMode();
+        }
+        describe();invalidate();
+    }
+    private void describe(){
+        setContentDescription(art.theme.name+(art.courtyard?", 찻집 앞마당":"")+", "+stage+"단계. "+art.placeName(stage)+
             ((decos&1)!=0?", 꽃 화단":"")+((decos&2)!=0?", 등불":"")+((decos&4)!=0?", 벤치":"")+
             ". 두 번 탭해 고양이에게 인사하거나 동작 메뉴에서 장소를 골라 보세요.");
-        if(ready&&stage>old&&camera.width>0){camera.showAll();follow=false;updateMode();}
-        invalidate();
     }
     private boolean reduced(){return !prefs.getBoolean("scene_motion",true)||!ValueAnimator.areAnimatorsEnabled()||(access!=null&&access.isTouchExplorationEnabled());}
     private boolean eligible(){return ready&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&hasWindowFocus()&&!reduced()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();}
@@ -86,9 +107,15 @@ public final class VillageSceneView extends View {
     @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);refresh();}
     @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);refresh();}
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(ready){camera.update(w,h);post(this::refresh);}}
-    public void toggleOverview(){follow=false;if(camera.overview)resetCamera();else camera.showAll();updateMode();invalidate();}
-    public void resetCamera(){follow=false;camera.reset();camera.track(actor.x,actor.y,3f,heroWidth());updateMode();invalidate();}
-    public boolean isOverview(){return camera.overview;}
+    public void toggleOverview(){
+        if(art.theme==VillageTheme.A){if(art.courtyard)enterWorld();else enterCourtyard();return;}
+        follow=false;if(camera.overview)resetCamera();else camera.showAll();updateMode();invalidate();
+    }
+    public void resetCamera(){
+        if(art.theme==VillageTheme.A&&!art.courtyard){enterCourtyard();return;}
+        follow=false;camera.reset();if(!art.courtyard)camera.track(actor.x,actor.y,3f,heroWidth());updateMode();invalidate();
+    }
+    public boolean isOverview(){return art.theme==VillageTheme.A?!art.courtyard:camera.overview;}
     public void zoomBy(float factor){follow=false;camera.zoomAt(factor,getWidth()*.5f,getHeight()*.5f);updateMode();invalidate();}
     private void speak(String text,boolean announce){
         notice=text;noticeUntil=seconds+3.3f;
@@ -105,6 +132,7 @@ public final class VillageSceneView extends View {
     }
     private boolean available(String id){
         if("starter".equals(id))return true;
+        if("tea_table".equals(id))return art.courtyard;
         for(VillageArt.Item p:art.items)if(p.id.equals(id))return p.shown(stage,decos);
         return false;
     }
@@ -113,10 +141,11 @@ public final class VillageSceneView extends View {
         for(int k=1;k<PLACE_IDS.length+1;k++){String id=PLACE_IDS[(at+k)%PLACE_IDS.length];
             if(available(id)){visit(id);return;}}
     }
-    private String title(String id){if(id.equals("starter"))return art.starterLabel;
+    private String title(String id){if(id.equals("tea_table"))return "찻상";if(id.equals("starter"))return art.starterLabel;
         for(VillageArt.Item item:art.items)if(item.id.equals(id))return item.label;return "";}
     private String pose(String id){
         switch(id){
+            case "tea_table": return "sniff";
             case "bench":case "stage6": return "rest";
             case "flowerbed":case "stage2":case "stage5": return "sniff";
             case "stage3":case "stage7": return "greet";
@@ -127,6 +156,7 @@ public final class VillageSceneView extends View {
     }
     private String line(String id){
         switch(id){
+            case "tea_table":return "찻잔에서 유자 향이 나.";
             case "starter":return art.theme==VillageTheme.C?"책방 불빛이 따뜻해.":art.theme==VillageTheme.A?"찻집 앞은 따뜻해.":"여긴 바람이 잘 들어.";
             case "flowerbed": case "stage2":return "킁킁. 이 꽃은 무슨 향이지?";
             case "stage3":return "편지 한 장이 도착했네.";
@@ -146,12 +176,23 @@ public final class VillageSceneView extends View {
         for(VillageArt.Item p:art.items)if(p.id.equals(id))return actor.map.snap(p.x,p.y+.025f);
         return actor.map.snap(art.starterX,art.starterY);
     }
-    public boolean visitPlace(String id){if(id==null||!available(id))return false;visit(id);return true;}
+    public boolean visitPlace(String id){
+        if(id==null)return false;
+        if(art.courtyard&&!available(id)){
+            VillageArt world=VillageArt.load(getContext(),VillageTheme.A);
+            boolean unlocked=false;for(VillageArt.Item p:world.items)if(p.id.equals(id)&&p.shown(stage,decos))unlocked=true;
+            if(!unlocked)return false;
+            enterWorld();
+        }
+        if(!available(id))return false;visit(id);return true;
+    }
     private void visit(String id){
         if(!available(id))return;
         String title=title(id);VillagePaths.Snap goal=approach(id);
         pauseRoam();selected=id;markX=goal.point.x;markY=goal.point.y;markUntil=seconds+4;
         landmarkX=art.starterX;landmarkY=art.starterY;placeAt=seconds;
+        RectF hit=art.game.hotspots.get(id);
+        if(art.courtyard&&hit!=null){landmarkX=hit.centerX();landmarkY=hit.centerY();}
         for(VillageArt.Item p:art.items)if(p.id.equals(id)){landmarkX=p.x;landmarkY=p.y-p.w*.15f;break;}
         boolean still=reduced();actor.go(goal,pose(id),still);
         if(!actor.walking())faceLandmark();follow=!still;arrival=actor.walking()?line(id):"";
@@ -194,8 +235,12 @@ public final class VillageSceneView extends View {
     private void resident(Canvas c,boolean still){
         float x=camera.x(actor.x),y=camera.y(actor.y),w=heroWidth();
         pen.setColor(art.theme==VillageTheme.C?0x4c293648:0x373f3529);
-        c.drawOval(x-w*.21f,y-w*.023f,x+w*.21f,y+w*.032f,pen);
-        cats.drawPose(c,x,y,w,actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
+        if(!art.courtyard||!"idle".equals(actor.action))c.drawOval(x-w*.21f,y-w*.023f,x+w*.21f,y+w*.032f,pen);
+        if(art.courtyard&&art.originalIdle!=null&&"idle".equals(actor.action)){
+            // The idle is the approved drawing itself. Foot registration is independent of
+            // the padding in the travelling cels; geometry stays fixed in the no-motion mode.
+            originalResident(c,x,y,w,still);
+        }else cats.drawPose(c,x,y,w,actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
         if(!still&&!actor.walking()&&actor.elapsed<3.25f&&!selected.isEmpty()){
             float side=actor.left?-1:1;String fx=null;
             switch(selected){
@@ -208,6 +253,18 @@ public final class VillageSceneView extends View {
             }
             if(fx!=null)ink.wisp(c,fx,x+side*w*.30f,y-(fx.equals("ripple")?.02f:.43f)*w,w*.86f,actor.elapsed,0);
         }
+    }
+    private void originalResident(Canvas c,float x,float y,float w,boolean still){
+        Bitmap b=art.originalIdle;
+        // Original alpha region and foot pivot are in source-plate pixels, not screen pixels.
+        // Native alpha crop (432,543)-(741,855), anchor (586.5,855); visible paws touch y=851.
+        float k=camera.world.width()/780f*art.game.scale(actor.y)/art.game.scale(art.game.p[art.game.start].y);
+        float ww=b.getWidth()*k,hh=b.getHeight()*k;
+        int save=c.save();if(!actor.left)c.scale(-1,1,x,y);
+        // A tiny held-paw breath. Keep the touching hind and front paws planted.
+        float breathe=still?1:1+.0028f*(float)Math.sin(actor.elapsed*1.74f);
+        c.scale(1,breathe,x,y);dest.set(x-ww*.5f,y-hh,x+ww*.5f,y);pen.setColor(0xffffffff);
+        c.drawBitmap(b,null,dest,pen);c.restoreToCount(save);
     }
     /** Restore only the painted foreground contour over the occupied actor rectangle.
      * Whole-plate repainting would incorrectly cover unlocked props and the rest of the scene. */
@@ -268,18 +325,30 @@ public final class VillageSceneView extends View {
             if((p.image.getPixel(px,py)>>>24)>30){visit(p.id);return true;}
         }return false;
     }
+    private boolean visibleResidentPixel(float sx,float sy,float x,float y,float w){
+        if(art.originalIdle==null||!"idle".equals(actor.action))
+            return Math.abs(sx-x)<w*.28f&&sy>y-w*.65f&&sy<y-w*.08f;
+        Bitmap b=art.originalIdle;float k=camera.world.width()/780f*art.game.scale(actor.y)/art.game.scale(art.game.p[art.game.start].y);
+        float u=(sx-x)*(actor.left?1:-1)/k+b.getWidth()*.5f,v=(sy-y)/k+b.getHeight();
+        return u>=0&&u<b.getWidth()&&v>=0&&v<b.getHeight()&&(b.getPixel((int)u,(int)v)>>>24)>34;
+    }
     private void tap(float sx,float sy){
         camera.update(getWidth(),getHeight());if(camera.world.isEmpty()||sx<0||sy<0||sx>getWidth()||sy>getHeight())return;
         float u=camera.u(sx),v=camera.v(sy),x=camera.x(actor.x),y=camera.y(actor.y),w=heroWidth();
         String deck=art.game.underFeet(actor.x,actor.y);if(pickProp(sx,sy,u,v,true,deck))return;
         float pad=24*density;
-        if(Math.abs(sx-x)<=Math.max(w*.52f,pad)&&sy>=Math.min(y-w*.90f,y-w*.36f-pad)&&sy<=Math.max(y+w*.04f,y-w*.36f+pad)){
+        boolean catBox=Math.abs(sx-x)<=Math.max(w*.52f,pad)&&sy>=Math.min(y-w*.90f,y-w*.36f-pad)&&sy<=Math.max(y+w*.04f,y-w*.36f+pad);
+        // A courtyard resident can stand in front of the cups or doorway. Do not let
+        // the large transparent corners of her padded sprite steal an actual prop tap.
+        boolean shared=art.courtyard&&(hitBox("starter",u,v)||hitBox("tea_table",u,v));
+        if(catBox&&(!shared||visibleResidentPixel(sx,sy,x,y,w))){
             greetToward(sx<x);return;
         }
         if(pickProp(sx,sy,u,v,false,deck))return;
         boolean starter=art.game.hotspots.containsKey("starter")?hitBox("starter",u,v):
             Math.abs(u-art.starterX)<.19f&&Math.abs(v-art.starterY)<.13f;
         if(starter){visit("starter");return;}
+        if(art.courtyard&&hitBox("tea_table",u,v)){visit("tea_table");return;}
         if(!camera.world.contains(sx,sy))return;
         VillagePaths.Snap near=actor.map.snap(u,v);
         if(near.distance<=Math.max(.095f,26*density/camera.world.width())){ground(near);return;}

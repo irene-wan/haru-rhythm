@@ -12,9 +12,9 @@ enum VillageTheme {
         this.id=id;this.name=name;description=desc;this.paper=paper;this.ink=ink;this.accent=accent;this.wash=wash;this.muted=muted;
     }
     static VillageTheme current(Context c){
-        String id=c.getSharedPreferences("ui",Context.MODE_PRIVATE).getString("village_theme","d");
+        String id=c.getSharedPreferences("ui",Context.MODE_PRIVATE).getString("village_theme","a");
         for(VillageTheme t:values())if(t.id.equals(id))return t;
-        return D;
+        return A;
     }
     void choose(Context c){c.getSharedPreferences("ui",Context.MODE_PRIVATE).edit().putString("village_theme",id).apply();}
 }

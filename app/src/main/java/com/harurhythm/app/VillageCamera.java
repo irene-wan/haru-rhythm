@@ -10,11 +10,11 @@ final class VillageCamera {
     float cx,cy,factor;
     boolean overview;
     VillageCamera(VillageMap map){this.map=map;reset();}
-    void reset(){cx=map.focusX;cy=map.focusY;factor=width>0&&map.visibleWidth>0?VillageMap.clip(width/map.visibleWidth/cover(),1,3.5f):map.zoom;overview=false;update(width,height);}
-    private float cover(){return Math.max(width,height/map.aspect);}
+    void reset(){cx=map.focusX;cy=map.focusY;factor=map.fitComposition?1f:width>0&&map.visibleWidth>0?VillageMap.clip(width/map.visibleWidth/cover(),1,3.5f):map.zoom;overview=false;update(width,height);}
+    private float cover(){return map.fitComposition?Math.min(width,height/map.aspect):Math.max(width,height/map.aspect);}
     void update(int w,int h){
         boolean first=width==0; width=w;height=h;if(w<=0||h<=0)return;
-        if(first&&!overview&&map.visibleWidth>0)factor=VillageMap.clip(w/map.visibleWidth/cover(),1,3.5f);
+        if(first&&!overview&&!map.fitComposition&&map.visibleWidth>0)factor=VillageMap.clip(w/map.visibleWidth/cover(),1,3.5f);
         float sw=overview?Math.min(width,height/map.aspect):cover()*factor,sh=sw*map.aspect;
         if(overview){cx=.5f;cy=.5f;}
         float halfX=.5f*width/sw,halfY=.5f*height/sh;
@@ -32,7 +32,7 @@ final class VillageCamera {
         if(!Float.isFinite(s)||s<=0||width<=0)return;
         float u=u(x),v=v(y),newWidth=world.width()*s;
         float fit=Math.min(width,height/map.aspect);
-        if(newWidth<=fit*1.004f){showAll();return;}
+        if(newWidth<=fit*1.004f){if(map.fitComposition)reset();else showAll();return;}
         overview=false;factor=VillageMap.clip(newWidth/cover(),fit/cover(),3.5f);float sw=cover()*factor,sh=sw*map.aspect;
         cx=u-(x-width*.5f)/sw;cy=v-(y-height*.5f)/sh;update(width,height);
     }

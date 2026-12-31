@@ -103,7 +103,8 @@ public class VillagePlayInteractionTest {
             VillageSceneView v=make(theme,true);List<String> visits=new ArrayList<>();v.setInteractionListener((id,title)->visits.add(id));
             float oldWidth=v.camera.world.width(),cx=v.camera.cx;
             event(v,0,480,430);event(v,2,355,450);event(v,1,300,450);
-            assertTrue("drag moves camera",Math.abs(v.camera.cx-cx)>.002f);
+            if(theme==VillageTheme.A)assertEquals("uncropped courtyard initially fits so there is no horizontal overflow",cx,v.camera.cx,.001f);
+            else assertTrue("drag moves camera",Math.abs(v.camera.cx-cx)>.002f);
             assertEquals("idle",v.actor.action);assertTrue(visits.isEmpty());
             event(v,0,250,430);multi(v,MotionEvent.ACTION_POINTER_DOWN|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),250,465);
             multi(v,MotionEvent.ACTION_MOVE,175,540);multi(v,MotionEvent.ACTION_POINTER_UP|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),175,540);

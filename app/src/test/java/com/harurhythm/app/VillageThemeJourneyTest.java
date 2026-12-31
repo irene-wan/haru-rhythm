@@ -77,8 +77,14 @@ public class VillageThemeJourneyTest {
                 String before=Store.getDay(c,Store.today()).toString();
                 View overview=desc(home,"마을 전체 보기");assertNotNull(overview);assertTrue(overview.performClick());
                 save(home,"home-"+t.id+"-overview.png",false,360);
-                View back=desc(home,"고양이 가까이 보기");assertNotNull(back);assertTrue(back.performClick());
-                View explore=desc(home,"다음 장소 둘러보기");assertNotNull(explore);assertTrue(explore.performClick());
+                View back=desc(home,t==VillageTheme.A?"찻집 앞 돌아가기":"고양이 가까이 보기");assertNotNull(back);assertTrue(back.performClick());
+                View explore;
+                if(t==VillageTheme.A){
+                    View guide=desc(home,t.name+", 1단계, 마을 성장 안내");assertTrue(guide.performClick());
+                    Dialog menu=ShadowDialog.getLatestDialog();explore=find(menu.getWindow().getDecorView(),"다음 장소 둘러보기");
+                    assertNotNull(explore);while(!explore.isClickable())explore=(View)explore.getParent();
+                }else explore=desc(home,"다음 장소 둘러보기");
+                assertNotNull(explore);assertTrue(explore.performClick());
                 View entry=desc(home,VillageArt.load(c,t).starterLabel+"에서 마음 기록 열기");assertNotNull(entry);assertTrue(entry.isShown());
                 assertEquals(before,Store.getDay(c,Store.today()).toString());assertEquals(0,VillageProgress.snapshot(c).earned);
                 assertNull("exploring must not force the diary open",Shadows.shadowOf(activity).getNextStartedActivity());
@@ -104,7 +110,7 @@ public class VillageThemeJourneyTest {
             h.pause();Store.updateDay(c,Store.today(),new JSONObject().put("mood",2).put("sleepMinutes",410));h.resume();
             ViewGroup returned=a.findViewById(android.R.id.content);VillageSceneView after=findWorld(returned);assertSame(first,after);
             assertEquals(2,VillageProgress.snapshot(c).stage);assertTrue("show the newly unlocked world after recording",after.isOverview());
-            assertNotNull(desc(returned,"고양이 가까이 보기"));assertNotNull(find(returned,"잎사귀 +2"));
+            assertNotNull(desc(returned,"찻집 앞 돌아가기"));assertNotNull(find(returned,"잎사귀 +2"));
             save(returned,"after-record-growth.png",false,360);
         }finally{h.pause().stop().destroy();}
     }
@@ -136,7 +142,7 @@ public class VillageThemeJourneyTest {
     }
     @Test public void chooseThemeWithoutChangingGrowthOrEntriesAcrossRecreation()throws Exception {
         Store.prefs(c).edit().clear().commit();c.getSharedPreferences("ui",0).edit().clear().putBoolean("scene_motion",false).commit();
-        assertEquals(VillageTheme.D,VillageTheme.current(c));ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
+        assertEquals(VillageTheme.A,VillageTheme.current(c));ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a=controller.get();String today=Store.today();
         try{
             for(VillageTheme t:cases()){

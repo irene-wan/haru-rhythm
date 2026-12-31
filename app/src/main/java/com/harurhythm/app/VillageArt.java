@@ -25,20 +25,25 @@ final class VillageArt {
         }
         boolean shown(int stage,int decorations){return level>0?level<=stage:(bit&decorations)!=0;}
     }
-    final VillageTheme theme; final Bitmap scene; final Item[] items;
+    final VillageTheme theme; final boolean courtyard; final Bitmap originalIdle; final Bitmap scene; final Item[] items;
     final VillageMap game;
     final float left,right,y,width; final float starterX,starterY; final String starterLabel;
     String placeName(int level){if(level==1)return starterLabel;for(Item p:items)if(p.level==level)return p.label;return VillageSceneView.PLACES[level];}
-    private static VillageArt cached;
+    private static VillageArt cached,homeCache;
+    static synchronized VillageArt home(Context c){
+        if(homeCache==null)homeCache=new VillageArt(c.getApplicationContext(),VillageTheme.A,true);
+        return homeCache;
+    }
     static synchronized VillageArt load(Context c,VillageTheme t){
-        if(cached==null||cached.theme!=t)cached=new VillageArt(c.getApplicationContext(),t);
+        if(cached==null||cached.theme!=t)cached=new VillageArt(c.getApplicationContext(),t,false);
         return cached;
     }
     private static float unit(JSONObject j,String key,float fallback){
         if(j==null)return fallback;float n=(float)j.optDouble(key,fallback);return Float.isFinite(n)?Math.max(0f,Math.min(1f,n)):fallback;
     }
-    private VillageArt(Context c,VillageTheme t){
-        theme=t;String path="villages/"+t.id+"/";scene=decode(c,path+"scene",1600);
+    private VillageArt(Context c,VillageTheme t,boolean close){
+        theme=t;courtyard=close;String path="villages/"+(close?"a-home":t.id)+"/";scene=decode(c,path+"scene",1600);
+        originalIdle=close?decode(c,path+"idle",768):null;
         JSONObject root=null;
         try(InputStream in=c.getAssets().open(path+"scene.json");ByteArrayOutputStream b=new ByteArrayOutputStream()){
             byte[] buf=new byte[2048];int n;while((n=in.read(buf))!=-1&&b.size()<65536)b.write(buf,0,n);

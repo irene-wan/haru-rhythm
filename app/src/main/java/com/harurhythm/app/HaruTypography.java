@@ -10,7 +10,7 @@ final class HaruTypography {
     static Typeface display(Context context){
         Typeface seen=display;if(seen!=null)return seen;
         synchronized(HaruTypography.class){
-            if(display==null){try{display=Typeface.createFromAsset(context.getAssets(),"fonts/Gaegu-Bold.ttf");}
+            if(display==null){try{display=Typeface.createFromAsset(context.getAssets(),"fonts/HaruJournalHeadings-Bold.ttf");}
                 catch(RuntimeException e){display=Typeface.create("sans-serif-medium",Typeface.NORMAL);}}
             return display;
         }

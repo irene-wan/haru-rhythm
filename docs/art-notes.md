@@ -9,3 +9,16 @@ The studio's published [Unity Korea interview](https://www.youtube.com/watch?v=L
 The display face is [Gaegu Bold](https://github.com/google/fonts/tree/main/ofl/gaegu), redistributed with the SIL Open Font License in `app/src/main/assets/fonts/`. Use only for short game-world headings; precise instructions, choices, medical data and actions retain the highly legible native system body face.
 
 For this redesign we downloaded the public [frontend-design](https://github.com/anthropics/skills/tree/main/skills/frontend-design) and [Impeccable](https://github.com/pbakaus/impeccable/tree/main/.agents/skills/impeccable) skill packages into an isolated design-review workspace, read and applied their typography, native accessibility, craft-floor, critique and motion guidance. No unreviewed install hooks or external code are part of the app.
+
+### Preview 3.2.1: unchanged report lettering, smaller install
+
+Only the fixed report heading uses the Gaegu display face. The app bundles
+`HaruJournalHeadings-Bold.ttf`, a renamed SIL OFL 1.1 subset of Gaegu Bold
+(Copyright 2018 The Gaegu Project Authors). All codepoints present in the
+source font and used by built-in Android source strings, plus ASCII/Latin-1,
+Korean jamo and common punctuation, are retained with their original outlines
+and metrics. The title is not rendered from a screenshot. User-entered notes,
+medical values and body text still use Android system fonts. The source font
+is recoverable from commit `997671a2ae5e0aae2890d70a8507f765c7988991`
+and the existing full license is included as `Gaegu-OFL.txt`. Reproduce the
+subset with the command and verified source SHA in `tools/subset-report-font.py`.

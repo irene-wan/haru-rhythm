@@ -1,10 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Original folded-paper cat and three daily rhythm seeds. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
-    <path android:fillColor="#E5EBD9" android:pathData="M10,2h44q8,0 8,8v44q0,8 -8,8h-44q-8,0 -8,-8v-44q0,-8 8,-8z"/>
-    <path android:fillColor="#CE9F66" android:pathData="M12,27l-1,-16q0,-2 2,-1l13,8q6,-2 13,0l11,-8q2,-1 2,1l-1,17q5,7 2,14q-4,10 -22,10q-16,0 -21,-9q-4,-8 2,-16z"/>
-    <path android:fillColor="#F6DAB1" android:pathData="M15,15l8,5l-7,4zM48,15l-8,5l7,4z"/>
-    <path android:fillColor="#FFEBC9" android:pathData="M17,39q0,-8 7,-9q5,-1 8,3q4,-4 9,-3q8,1 7,10q-1,8 -16,8q-14,0 -15,-9z"/>
-    <path android:fillColor="#3F5146" android:pathData="M20,32q2,-3 5,0q1,2 -1,2q-2,-2 -3,0q-2,0 -1,-2zM39,32q2,-3 5,0q1,2 -1,2q-2,-2 -3,0q-2,0 -1,-2zM29,36q3,-2 6,0l-3,3z"/>
-    <path android:fillColor="#688168" android:pathData="M22,55q-2,-4 1,-5q3,1 2,5zM30,56q-2,-6 2,-8q4,2 2,8zM39,55q-1,-4 2,-5q3,1 1,5z"/>
+    <path android:fillColor="#DCE8D9" android:pathData="M12,0h40q12,0 12,12v40q0,12 -12,12h-40q-12,0 -12,-12v-40q0,-12 12,-12z"/>
+    <path android:fillColor="#D2BDA4" android:pathData="M10,31Q7,24 12,18l-1,-8q0,-3 3,-2l13,8q5,-2 10,0L51,8q3,-1 3,2l-1,9q5,7 2,13l3,4 -3,7 1,5 -8,5q-8,4 -16,3q-10,0 -17,-4l-7,-6 2,-5 -4,-5z"/>
+    <path android:fillColor="#FFF5E6" android:pathData="M11,31Q8,24 14,19L13,11 27,19Q32,17 38,19L51,11 51,20Q56,27 52,34L55,37 51,42 53,47Q45,53 32,54q-12,0 -21,-7l2,-5 -5,-5z"/>
+    <path android:fillColor="#F0CAC0" android:pathData="M16,15l7,5 -7,3zM48,15l-8,5 8,3z"/>
+    <path android:fillColor="#584D44" android:pathData="M19,32a4,4 0,1 0,8 0a4,4 0,1 0,-8 0M37,32a4,4 0,1 0,8 0a4,4 0,1 0,-8 0"/>
+    <path android:fillColor="#FFF" android:pathData="M21,30a1.1,1.1 0,1 0,2.2 0a1.1,1.1 0,1 0,-2.2 0M39,30a1.1,1.1 0,1 0,2.2 0a1.1,1.1 0,1 0,-2.2 0"/>
+    <path android:fillColor="#C3918F" android:pathData="M28,37q4,-3 8,0q-4,5 -8,0"/>
+    <path android:strokeColor="#956C65" android:strokeWidth="1.2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M32,40v2m0,0q-2,2 -5,1m5,-1q2,2 5,1"/>
+    <path android:fillColor="#85A08A" android:pathData="M18,49q14,5 28,0l-2,6 -12,5 -12,-5z"/>
 </vector>

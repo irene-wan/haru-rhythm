@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="haru_cream">#F7F1E4</color>
-    <color name="haru_ink">#3F5146</color>
-    <color name="haru_sage">#9CBDA0</color>
-    <color name="haru_deep_sage">#436848</color>
-    <color name="haru_honey">#D8AF79</color>
+    <color name="haru_launcher_bg">#DCE8D9</color>
+    <color name="haru_cream">#FBF9F2</color>
+    <color name="haru_ink">#303B33</color>
+    <color name="haru_sage">#E3EBDE</color>
+    <color name="haru_deep_sage">#385A49</color>
+    <color name="haru_honey">#F4E8CE</color>
     <style name="HaruBase" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/haru_deep_sage</item>
         <item name="android:colorPrimary">@color/haru_sage</item>

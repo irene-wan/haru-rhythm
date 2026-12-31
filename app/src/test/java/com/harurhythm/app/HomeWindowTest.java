@@ -1,0 +1,93 @@
+package com.harurhythm.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.widget.EditText;
+import org.robolectric.shadows.ShadowAlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import java.time.LocalDate;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
+import static org.junit.Assert.*;
+
+/** Synthetic entries only. Test the same launcher entry point used from the phone's home screen. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=33,qualifiers="ko-rKR-w360dp-h780dp-xhdpi")
+public final class HomeWindowTest {
+    private static View match(View root,String value,boolean desc){
+        if(desc&&value.contentEquals(root.getContentDescription()==null?"":root.getContentDescription()))return root;
+        if(!desc&&root instanceof TextView&&value.contentEquals(((TextView)root).getText()))return root;
+        if(root instanceof ViewGroup){ViewGroup group=(ViewGroup)root;for(int i=0;i<group.getChildCount();i++){
+            View found=match(group.getChildAt(i),value,desc);if(found!=null)return found;}}
+        return null;
+    }
+    private static View find(Activity a,String v,boolean desc){
+        View out=match(a.getWindow().getDecorView(),v,desc);assertNotNull("Missing UI: "+v,out);return out;
+    }
+    @Test public void greetHasNoDiarySideEffectAndHistoryEditorCarriesCorrectDay(){
+        Context c=RuntimeEnvironment.getApplication();
+        MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        String today=Store.today(), yesterday=LocalDate.parse(today).minusDays(1).toString();
+        String empty=Store.getDay(c,today).toString();
+        assertTrue(find(a,"창가에 앉은 페르시안 고양이 구름이, 인사하기",true).performClick());
+        find(a,"내 옆자리 비워 뒀어.",false);assertEquals(empty,Store.getDay(c,today).toString());
+        assertFalse(find(a,"다음 날짜",true).isEnabled());assertTrue(find(a,"이전 날짜",true).performClick());
+        find(a,"오늘 날짜로 돌아가기",true);
+        assertTrue(find(a,"마음 기록하기",false).performClick());
+        Intent edit=Shadows.shadowOf(a).getNextStartedActivity();
+        assertNotNull(edit);assertEquals(yesterday,edit.getStringExtra("date"));assertEquals(Schedule.MOOD,edit.getStringExtra("type"));
+        assertEquals(empty,Store.getDay(c,today).toString());
+        assertTrue(find(a,"오늘 날짜로 돌아가기",true).performClick());assertFalse(find(a,"다음 날짜",true).isEnabled());
+    }
+    @Test public void existingSleepNoteSchedulesSurviveViewingAndSwitchingTabs() throws Exception {
+        Context c=RuntimeEnvironment.getApplication();
+        Store.ensureDefaults(c);String d=Store.today();Store.updateDay(c,d,new JSONObject().put("sleepMinutes",330).put("wakeHour",7).put("mood",2).put("note","테스트 메모"));
+        String saved=Store.getDay(c,d).toString();int n=Store.getSchedules(c).size();
+        MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        find(a,"5시간 30분   취침 미기록   기상 오전 7시",false);find(a,"기분 2/5   에너지 미기록   흥미 미기록",false);find(a,"테스트 메모",false);assertTrue(find(a,"알림 설정",false).performClick());
+        find(a,"알림을 받을 시간",false);assertTrue(find(a,"하루 기록",false).performClick());
+        assertEquals(saved,Store.getDay(c,d).toString());assertEquals(n,Store.getSchedules(c).size());
+    }
+    @Test public void mealPresetAddsWithoutKeyboardAndRejectsDuplicateSample(){
+        Context c=RuntimeEnvironment.getApplication();MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        int original=Store.getSchedules(c).size();assertTrue(find(a,"알림 설정",false).performClick());
+        assertTrue(find(a,"복약 알림 추가",false).performClick());AlertDialog dialog=ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(dialog);View decor=dialog.getWindow().getDecorView();
+        View evening=match(decor,"저녁 식후",false);assertNotNull(evening);assertTrue(evening.performClick());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();assertTrue(dialog.isShowing());
+        EditText name=(EditText)match(decor,"복약 알림 이름",true);assertNotNull(name);assertNotNull(name.getError());
+        assertEquals(original,Store.getSchedules(c).size());
+        View lunch=match(decor,"점심 식후",false);assertNotNull(lunch);assertTrue(lunch.performClick());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        assertEquals(original+1,Store.getSchedules(c).size());
+        Schedule saved=Store.getSchedules(c).get(original);
+        assertEquals("점심 식후",saved.label);assertEquals(12,saved.hour);assertEquals(30,saved.minute);assertTrue(saved.enabled);
+    }
+    @Test @Config(qualifiers="ko-rKR-w320dp-h640dp-xhdpi")
+    public void largeTextKeepsOneHandControlsWithinNarrowViewport(){
+        RuntimeEnvironment.setFontScale(1.6f);
+        try{
+            MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+            final float density=a.getResources().getDisplayMetrics().density;
+            int width=Math.round(320*density),height=Math.round(640*density);
+            ViewGroup content=a.findViewById(android.R.id.content);
+            content.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+            content.layout(0,0,width,height);
+            for(String label:new String[]{"마음 기록하기","알림 설정","진료 보고서"}){
+                View v=find(a,label,false);int[] pos=new int[2],base=new int[2];v.getLocationInWindow(pos);content.getLocationInWindow(base);
+                assertTrue(label+" touch height",v.getHeight()>=Math.round(48*density)-1);
+                int x=pos[0]-base[0];assertTrue(label+" horizontal overflow",x>=0&&x+v.getWidth()<=width+1);
+            }
+        }finally{RuntimeEnvironment.setFontScale(1f);}
+    }
+}

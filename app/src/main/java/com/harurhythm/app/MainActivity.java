@@ -23,104 +23,166 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private String date;
     private boolean settings, followToday;
-    private final DateTimeFormatter dayFormat=DateTimeFormatter.ofPattern("M월 d일 EEEE",Locale.KOREAN);
     private static final int NOTIFICATIONS=701;
-    private int yHome,ySettings;
+    private int yHome,ySettings,greetingIndex;
+    private boolean accessOpen,privacyOpen,exactWhenArmed;
+    private static final String[] GREETINGS={"오늘 마음은 어땠어?", "지금 마음은 어떤 쪽이야?", "오늘은 어떤 느낌이 남았어?", "잠깐, 네 하루를 들려줄래?"};
+    private static final String[] HELLOS={"내 옆자리 비워 뒀어.", "이 자리는 언제든 네 거야.", "같이 창밖 좀 볼까?"};
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);u=new HomeUi(this);
         if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         date=state==null?Store.today():state.getString("date",Store.today());
         settings=state!=null&&state.getBoolean("settings");followToday=state==null||state.getBoolean("follow",true);
         yHome=state==null?0:state.getInt("yh");ySettings=state==null?0:state.getInt("ys");
+        accessOpen=state!=null&&state.getBoolean("access");privacyOpen=state!=null&&state.getBoolean("privacy");
+        greetingIndex=state==null?0:state.getInt("greet");
         Store.ensureDefaults(this);
+        exactWhenArmed=ReminderScheduler.hasExactAccess(this);
         ReminderScheduler.rescheduleAll(this);
     }
-    @Override protected void onResume(){super.onResume();if(followToday||date.compareTo(Store.today())>0)date=Store.today();draw();}
+    @Override protected void onResume(){super.onResume();String now=Store.today();
+        // Returning from Samsung's exact alarm settings can change alarm mode without restarting us.
+        boolean exact=ReminderScheduler.hasExactAccess(this);
+        if(exact!=exactWhenArmed){exactWhenArmed=exact;ReminderScheduler.rescheduleAll(this);}
+        if(!date.equals(now)&&(followToday||date.compareTo(now)>0)){date=now;greetingIndex=0;yHome=0;}draw();}
     @Override protected void onPause(){rememberScroll();super.onPause();}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);rememberScroll();b.putString("date",date);b.putBoolean("settings",settings);b.putBoolean("follow",followToday);b.putInt("yh",yHome);b.putInt("ys",ySettings);}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);rememberScroll();b.putString("date",date);b.putBoolean("settings",settings);b.putBoolean("follow",followToday);b.putInt("yh",yHome);b.putInt("ys",ySettings);b.putBoolean("access",accessOpen);b.putBoolean("privacy",privacyOpen);b.putInt("greet",greetingIndex);}
     @Override public void onBackPressed(){if(settings){showPage(false);}else super.onBackPressed();}
     private void rememberScroll(){if(scroll!=null){if(settings)ySettings=scroll.getScrollY();else yHome=scroll.getScrollY();}}
     private void showPage(boolean goSettings){rememberScroll();settings=goSettings;draw();}
     private void redraw(){rememberScroll();draw();}
     @SuppressWarnings("deprecation") private void draw(){
-        root=u.col();root.setBackgroundColor(HomeUi.PAPER);setContentView(root);
+        root=u.col();root.setBackgroundColor(HomeUi.PAPER);if(Build.VERSION.SDK_INT>=29)root.setForceDarkAllowed(false);setContentView(root);
         final int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         getWindow().getDecorView().setSystemUiVisibility(flags);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         root.requestApplyInsets();
-        LinearLayout head=u.row();u.pad(head,20,8);
-        TextView brand=u.text("하루리듬",21,HomeUi.INK,true);u.weight(head,brand);
-        TextView small=u.text("작은 하루 일기",13,HomeUi.QUIET,false);head.addView(small);root.addView(head);
-        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=u.col();u.pad(body,16,4);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+        LinearLayout head=u.row();u.pad(head,18,3);head.setMinimumHeight(u.dp(54));
+        View mark=u.icon("cat",HomeUi.LEAF,25);head.addView(mark,new LinearLayout.LayoutParams(u.dp(25),u.dp(25)));
+        u.space(head,7);TextView brand=u.title("하루리듬",20);u.weight(head,brand);
+        if(!settings){
+            LocalDate shown=LocalDate.parse(date);TextView cal=u.button(shown.format(DateTimeFormatter.ofPattern("M.d E",Locale.KOREAN)),HomeUi.PAPER,HomeUi.INK,this::pickDate);
+            u.startIcon(cal,"calendar",HomeUi.LEAF,18,7);u.pad(cal,8,3);cal.setContentDescription(date+" 날짜 선택");head.addView(cal);
+        }
+        root.addView(head);
+        scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);scroll.setClipToPadding(false);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        body=u.col();u.pad(body,18,3);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
         if(settings)renderSettings();else renderDay();
-        u.space(body,18);final ScrollView target=scroll;int pos=settings?ySettings:yHome;
+        u.space(body,20);final ScrollView target=scroll;int pos=settings?ySettings:yHome;
         target.post(()->target.scrollTo(0,pos));
-        u.divider(root);LinearLayout nav=u.row();u.pad(nav,8,4);nav.setBackgroundColor(HomeUi.CARD);
-        addNav(nav,"하루 기록",!settings,()->showPage(false));addNav(nav,"알림 설정",settings,()->showPage(true));addNav(nav,"진료 보고서",false,this::openReport);
+        u.divider(root);LinearLayout nav=u.row();u.pad(nav,7,2);nav.setBackgroundColor(HomeUi.CARD);
+        addNav(nav,"하루 기록","home",!settings,()->showPage(false));addNav(nav,"알림 설정","bell",settings,()->showPage(true));addNav(nav,"진료 보고서","report",false,this::openReport);
         root.addView(nav);
     }
-    private void addNav(LinearLayout nav,String title,boolean active,Runnable action){
-        TextView t=u.button(title,active?HomeUi.SAGE:HomeUi.CARD,active?HomeUi.INK:HomeUi.QUIET,action);u.pad(t,2,6);
+    private void addNav(LinearLayout nav,String title,String glyph,boolean active,Runnable action){
+        int tone=active?HomeUi.LEAF:HomeUi.QUIET;
+        TextView t=u.button(title,active?HomeUi.SAGE:HomeUi.CARD,tone,action);t.setTextSize(12);u.pad(t,3,4);t.setMinHeight(u.dp(52));
+        t.setCompoundDrawables(null,u.glyph(glyph,tone,20),null,null);t.setCompoundDrawablePadding(u.dp(1));
         t.setSelected(active);t.setContentDescription(title+(active?", 현재 화면":""));u.weight(nav,t);
     }
-    private LinearLayout card(){LinearLayout c=u.col();c.setBackground(u.bg(HomeUi.CARD,20,true));u.pad(c,15,12);body.addView(c);u.space(body,10);return c;}
-    private void section(String s){TextView t=u.text(s,18,HomeUi.INK,true);u.pad(t,2,6);body.addView(t);}
-    private void info(LinearLayout box,String s){box.addView(u.text(s,14,HomeUi.QUIET,false));}
-    private void hero(String title,String desc){
-        LinearLayout banner=u.row();banner.setBackground(u.bg(HomeUi.SAGE,24,false));u.pad(banner,15,7);
-        LinearLayout copy=u.col();copy.addView(u.text(title,23,HomeUi.INK,true));u.space(copy,4);copy.addView(u.text(desc,14,HomeUi.QUIET,false));u.weight(banner,copy);
-        HomeForestView art=new HomeForestView(this);banner.addView(art,new LinearLayout.LayoutParams(u.dp(112),u.dp(102)));
-        body.addView(banner);u.space(body,10);
+    private void section(String s){
+        u.space(body,17);TextView t=u.title(s,20);u.heading(t);body.addView(t);u.space(body,7);
     }
+    private void info(LinearLayout box,String s){box.addView(u.text(s,14,HomeUi.QUIET,false));}
+    private int dateIndex(){return Math.floorMod((int)LocalDate.parse(date).toEpochDay(),GREETINGS.length);}
     private void renderDay(){
-        boolean today=date.equals(Store.today());JSONObject day=Store.getDay(this,date);
-        hero(today?"오늘의 숲 일기":"지난 숲 일기","기억 대신 기록에 맡겨요.");
-        LinearLayout days=u.row();TextView prev=u.button("‹",HomeUi.CARD,HomeUi.INK,()->move(-1));prev.setContentDescription("이전 날짜");prev.setTextSize(27);days.addView(prev,new LinearLayout.LayoutParams(u.dp(48),-2));
-        u.space(days,5);TextView dt=u.button((today?"오늘 · ":"")+LocalDate.parse(date).format(dayFormat),HomeUi.CARD,HomeUi.INK,this::pickDate);dt.setContentDescription(date+" 날짜 선택");u.weight(days,dt);
-        u.space(days,5);TextView next=u.button("›",HomeUi.CARD,HomeUi.INK,()->move(1));next.setContentDescription("다음 날짜");next.setTextSize(27);next.setEnabled(!today);next.setAlpha(today?.4f:1f);days.addView(next,new LinearLayout.LayoutParams(u.dp(48),-2));
-        body.addView(days);u.space(body,10);
-        if(!notificationsAllowed()){LinearLayout n=card();n.addView(u.text("알림에서 바로 기록하려면",16,HomeUi.INK,true));info(n,"알림을 켜면 앱을 찾지 않고도 정한 시각에 기록할 수 있어요.");u.space(n,5);n.addView(u.button("알림 사용 켜기",HomeUi.SAGE,HomeUi.INK,this::enableNotifications));}
-        section("하루의 기록");
-        LinearLayout med=card();med.addView(u.text("복약",18,HomeUi.INK,true));u.space(med,3);
+        final boolean today=date.equals(Store.today());final JSONObject day=Store.getDay(this,date);
+        final boolean checked=day.has("mood")||day.has("energy")||day.has("pleasure");
+        // Illustration + the little natural-language response share one surface. No scores affect the cat.
+        LinearLayout page=u.col();page.setBackground(u.bg(HomeUi.CARD,23,true));page.setClipToOutline(true);
+        FrameLayout window=new FrameLayout(this);
+        final HomeForestView painting=new HomeForestView(this);window.addView(painting,new FrameLayout.LayoutParams(-1,-2));
+        TextView plate=u.text("구름이의 창가",12,HomeUi.LEAF,true);
+        plate.setBackground(u.bg(0xfffbf8ee,7,false));u.pad(plate,9,4);
+        plate.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams stamp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);stamp.leftMargin=u.dp(12);stamp.topMargin=u.dp(12);window.addView(plate,stamp);
+        LinearLayout speech=u.col();u.pad(speech,17,12);
+        String normal=checked?(today?"오늘 이야기는 여기에 있어.":"그날 이야기는 여기에 있어."):(today?GREETINGS[dateIndex()]:"그날 마음은 어땠어?");
+        TextView line=u.title(greetingIndex>0?HELLOS[(greetingIndex-1)%HELLOS.length]:normal,23);u.heading(line);speech.addView(line);
+        TextView small=u.text(checked?
+                ("기분 "+scoreText(day,"mood")+"   에너지 "+scoreText(day,"energy")+"   흥미 "+scoreText(day,"pleasure")):
+                "기분, 에너지, 흥미를 세 번 톡 눌러 남겨요.",14,HomeUi.QUIET,false);
+        u.space(speech,4);speech.addView(small);u.space(speech,10);
+        String cta=checked?"마음 기록 수정":"마음 기록하기";
+        TextView record=u.button(cta,HomeUi.LEAF,Color.WHITE,()->quick("MOOD","manual_mood","마음 체크인",12));
+        speech.addView(record,new LinearLayout.LayoutParams(-1,-2));
+        // Optional tiny encounter: no points, streak, guilt or contribution to a health record.
+        window.setContentDescription("창가에 앉은 페르시안 고양이 구름이, 인사하기");
+        u.click(window,HomeUi.CARD,0,()->{greetingIndex=greetingIndex%HELLOS.length+1;
+            line.setText(HELLOS[greetingIndex-1]);painting.greet();window.announceForAccessibility(line.getText());});
+        page.addView(window,new LinearLayout.LayoutParams(-1,-2));page.addView(speech);body.addView(page);
+        // On first launch the notification-first path is discoverable; dismissal has no cost.
+        if(today&&!notificationsAllowed()&&!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("invite_hidden",false)){
+            LinearLayout invite=u.row();u.space(body,4);
+            TextView choose=u.button("알림에서 바로 기록하기",HomeUi.PAPER,HomeUi.LEAF,()->showPage(true));choose.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            u.pad(choose,2,2);u.startIcon(choose,"bell",HomeUi.LEAF,17,7);u.weight(invite,choose);
+            TextView later=u.button("나중에",HomeUi.PAPER,HomeUi.QUIET,()->{getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("invite_hidden",true).apply();redraw();});
+            later.setContentDescription("알림 설정 안내 닫기");later.setMinWidth(u.dp(48));u.pad(later,4,3);later.setTextSize(13);invite.addView(later);body.addView(invite);
+        }
+        u.space(body,16);LinearLayout journal=u.row();TextView leaf=u.title(today?"오늘의 기록":LocalDate.parse(date).format(DateTimeFormatter.ofPattern("M월 d일",Locale.KOREAN))+"의 기록",20);u.heading(leaf);u.weight(journal,leaf);
+        if(!today){TextView home=u.button("오늘",HomeUi.PAPER,HomeUi.LEAF,()->setDate(LocalDate.now()));u.pad(home,4,3);home.setMinWidth(u.dp(48));home.setContentDescription("오늘 날짜로 돌아가기");journal.addView(home);}
+        journal.addView(dayArrow(true,true),new LinearLayout.LayoutParams(u.dp(48),u.dp(48)));
+        journal.addView(dayArrow(false,!today),new LinearLayout.LayoutParams(u.dp(48),u.dp(48)));body.addView(journal);
+        if(!today){info(body,"복약 항목은 현재 알림 목록이에요. 기억나는 것만 남겨요.");u.space(body,6);}
+        u.divider(body);
         JSONArray entries=day.optJSONArray("meds");Map<String,JSONObject> meds=new LinkedHashMap<>();
         if(entries!=null)for(int i=0;i<entries.length();i++){JSONObject o=entries.optJSONObject(i);if(o!=null)meds.put(o.optString("scheduleId"),o);}
-        List<Schedule> schedules=Store.getSchedules(this);int count=0;
-        for(Schedule s:schedules){if(!"MEDICATION".equals(s.type))continue;
-            JSONObject m=meds.remove(s.id);if(count++>0)u.divider(med);
-            String recordedLabel=m==null?s.label:m.optString("label",s.label);
-            logRow(med,recordedLabel,m==null?"기록 없음":medSummary(m),m==null?"기록":"수정",()->quick("MEDICATION",s.id,recordedLabel,s.hour));}
-        for(JSONObject m:meds.values()){if(count++>0)u.divider(med);String label=m.optString("label","복약");logRow(med,label,medSummary(m),"수정",()->quick("MEDICATION",m.optString("scheduleId"),label,m.optInt("hour",8)));}
-        if(count==0){info(med,"아직 등록된 복약 항목이 없어요.");med.addView(u.button("복약 알림 추가",HomeUi.SAGE,HomeUi.INK,()->editSchedule(null)));}
-        LinearLayout state=card();state.addView(u.text("마음 체크인",18,HomeUi.INK,true));u.space(state,8);
-        LinearLayout scores=u.row();score(scores,"기분",day,"mood",HomeUi.ROSE);u.space(scores,5);score(scores,"에너지",day,"energy",HomeUi.HONEY);u.space(scores,5);score(scores,"흥미·즐거움",day,"pleasure",HomeUi.SAGE);state.addView(scores);
-        u.space(state,7);state.addView(u.button(day.has("mood")?"점수 다시 기록":"세 번 눌러 기록",HomeUi.SAGE,HomeUi.INK,()->quick("MOOD","manual_mood","마음 체크인",12)));
-        LinearLayout life=card();life.addView(u.text("생활 리듬",18,HomeUi.INK,true));
-        String sleep=day.has("sleepMinutes")?duration(day.optInt("sleepMinutes")):"기록 없음";
-        if(day.has("bedHour")&&day.has("wakeHour"))sleep+=" · "+clock(day.optInt("bedHour"),day.optInt("bedMinute"))+" → "+clock(day.optInt("wakeHour"),day.optInt("wakeMinute"));
-        logRow(life,"수면",sleep,"기록",()->quick("SLEEP","manual_sleep","수면",8));u.divider(life);
-        String walk=day.has("walkMinutes")?"산책 "+duration(day.optInt("walkMinutes")):"산책 미기록";
-        String sun=day.has("sunlightMinutes")?"햇빛 "+duration(day.optInt("sunlightMinutes")):"햇빛 미기록";
-        logRow(life,"산책과 햇빛",walk+" · "+sun,"기록",()->quick("WALK","manual_walk","산책과 햇빛",17));
-        LinearLayout memo=card();String note=day.optString("note","").trim();memo.addView(u.text("날짜 메모",18,HomeUi.INK,true));u.space(memo,4);
-        TextView noteText=u.text(note.isEmpty()?"점수에 담기 어려운 일은 여기에 남겨요.":note,15,note.isEmpty()?HomeUi.QUIET:HomeUi.INK,false);noteText.setTextIsSelectable(!note.isEmpty());memo.addView(noteText);u.space(memo,6);
-        memo.addView(u.button("메모 추가",HomeUi.HONEY,HomeUi.INK,()->quick("NOTE","manual_note","날짜 메모",12)));
+        List<Schedule> schedules=Store.getSchedules(this);int medCount=0;
+        for(Schedule s:schedules){if(!Schedule.MEDICATION.equals(s.type))continue;
+            JSONObject m=meds.remove(s.id);String caption=m==null?s.label:m.optString("label",s.label);
+            recordRow("pill",caption,m==null?(s.enabled?"복약 기록 없음":"알림 꺼짐  /  직접 기록 가능"):medSummary(m),m==null?"기록":"수정",()->quick("MEDICATION",s.id,caption,s.hour));medCount++;}
+        for(JSONObject m:meds.values()){String n=m.optString("label","복약");recordRow("pill",n,medSummary(m),"수정",()->quick("MEDICATION",m.optString("scheduleId"),n,m.optInt("hour",8)));medCount++;}
+        if(medCount==0)recordRow("pill","복약 항목","내 복약 시간에 맞춰 추가해요.","추가",()->editSchedule(null));
+        String sleep=day.has("sleepMinutes")?duration(day.optInt("sleepMinutes")):"";
+        if(day.has("bedHour")||day.has("wakeHour")){
+            String bed=day.has("bedHour")?(day.has("bedMinute")?clock(day.optInt("bedHour"),day.optInt("bedMinute")):hourText(day.optInt("bedHour"))):"미기록";
+            String wake=day.has("wakeHour")?(day.has("wakeMinute")?clock(day.optInt("wakeHour"),day.optInt("wakeMinute")):hourText(day.optInt("wakeHour"))):"미기록";
+            sleep+=(sleep.isEmpty()?"":"   ")+"취침 "+bed+"   기상 "+wake;
+        }
+        recordRow("moon","수면",sleep.isEmpty()?"잠든 때와 일어난 때":sleep,sleep.isEmpty()?"기록":"수정",()->quick("SLEEP","manual_sleep","수면",8));
+        String walk=day.has("walkMinutes")?"산책 "+duration(day.optInt("walkMinutes")):"";
+        if(day.has("sunlightMinutes"))walk+=(walk.isEmpty()?"":"   ")+"햇빛 "+duration(day.optInt("sunlightMinutes"));
+        recordRow("sun","산책과 햇빛",walk.isEmpty()?"걸은 시간과 햇빛을 본 시간":walk,walk.isEmpty()?"기록":"수정",()->quick("WALK","manual_walk","산책과 햇빛",17));
+        final String note=day.optString("note","").trim();
+        recordRow("note","날짜 메모",note.isEmpty()?"점수로 담기 어려웠던 일":note,note.isEmpty()?"추가":"열기",
+                ()->{if(note.isEmpty())quick("NOTE","manual_note","날짜 메모",12);else showNote(note);});
     }
-    private String medSummary(JSONObject m){return "skipped".equals(m.optString("status"))?"건너뜀":"taken".equals(m.optString("status"))&&m.has("hour")?hourText(m.optInt("hour"))+" 복용":"기록 없음";}
-    private void score(LinearLayout parent,String label,JSONObject d,String key,int tint){
-        LinearLayout tile=u.col();tile.setGravity(Gravity.CENTER);u.pad(tile,2,8);tile.setBackground(u.bg(tint,13,false));
-        tile.addView(u.text(label,13,HomeUi.QUIET,true));String value=d.has(key)?d.optString(key)+" / 5":"미기록";tile.addView(u.text(value,17,HomeUi.INK,true));u.weight(parent,tile);
+    private View dayArrow(boolean previous,boolean enabled){
+        FrameLayout f=new FrameLayout(this);View i=u.icon(previous?"chevron-left":"chevron-right",HomeUi.INK,17);
+        f.addView(i,new FrameLayout.LayoutParams(u.dp(18),u.dp(18),Gravity.CENTER));f.setContentDescription(previous?"이전 날짜":"다음 날짜");
+        u.click(f,HomeUi.PAPER,12,()->move(previous?-1:1));f.setEnabled(enabled);f.setAlpha(enabled?1f:.35f);return f;
     }
-    private void logRow(LinearLayout panel,String title,String value,String action,Runnable click){
-        LinearLayout row=u.row();u.pad(row,2,7);LinearLayout copy=u.col();copy.addView(u.text(title,15,HomeUi.INK,true));copy.addView(u.text(value,14,HomeUi.QUIET,false));u.weight(row,copy);
-        u.space(row,6);TextView b=u.button(action,HomeUi.PAPER,HomeUi.INK,click);b.setContentDescription(title+" "+action);row.addView(b);panel.addView(row);
+    private static String scoreText(JSONObject day,String key){return day.has(key)?day.optInt(key)+"/5":"미기록";}
+    private String medSummary(JSONObject m){return "skipped".equals(m.optString("status"))?"미복용으로 기록":"taken".equals(m.optString("status"))&&m.has("hour")?hourText(m.optInt("hour"))+" 복용":"복약 기록 없음";}
+    private void recordRow(String icon,String title,String summary,String action,Runnable call){
+        LinearLayout row=u.row();row.setMinimumHeight(u.dp(62));u.pad(row,2,9);
+        row.addView(u.icon(icon,HomeUi.LEAF,22),new LinearLayout.LayoutParams(u.dp(23),u.dp(23)));u.space(row,11);
+        LinearLayout copy=u.col();copy.addView(u.text(title,16,HomeUi.INK,true));
+        TextView words=u.text(summary,13,HomeUi.QUIET,false);words.setMaxLines(2);words.setEllipsize(TextUtils.TruncateAt.END);copy.addView(words);u.weight(row,copy);
+        u.space(row,5);TextView chip=u.text(action,13,HomeUi.LEAF,true);row.addView(chip);u.space(row,3);
+        row.addView(u.icon("chevron-right",HomeUi.LEAF,13),new LinearLayout.LayoutParams(u.dp(13),u.dp(13)));
+        // Whole row, not a tiny trailing link, is the touch and TalkBack target.
+        row.setContentDescription(title+", "+("note".equals(icon)&&"열기".equals(action)?"저장된 메모":"".equals(summary)?"기록 없음":summary)+", "+action);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        u.click(row,HomeUi.PAPER,6,call);body.addView(row);u.divider(body);
     }
-    private void move(int days){LocalDate d=LocalDate.parse(date).plusDays(days);if(d.isAfter(LocalDate.now()))return;setDate(d);}
-    private void setDate(LocalDate d){date=d.toString();followToday=date.equals(Store.today());yHome=0;draw();}
+    private void showNote(String note){
+        ScrollView frame=new ScrollView(this);TextView v=u.text(note,16,HomeUi.INK,false);u.pad(v,20,8);v.setTextIsSelectable(true);frame.addView(v);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("이날의 메모").setView(frame).setNegativeButton("닫기",null)
+                .setNeutralButton("수정·삭제",(d,w)->startActivity(new Intent(this,QuickLogActivity.class)
+                        .putExtra("type","NOTE").putExtra("date",date).putExtra("scheduleId","manual_note").putExtra("label","날짜 메모").putExtra("editExistingNote",true)))
+                .setPositiveButton("메모 더하기",(d,w)->quick("NOTE","manual_note","날짜 메모",12)).create();
+        if(dialog.getWindow()!=null)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        dialog.show();
+    }
+    private void move(int days){LocalDate d=LocalDate.parse(date).plusDays(days);if(d.isAfter(LocalDate.now()))return;rememberScroll();date=d.toString();followToday=date.equals(Store.today());greetingIndex=0;draw();}
+    private void setDate(LocalDate d){date=d.toString();followToday=date.equals(Store.today());greetingIndex=0;yHome=0;draw();}
     private void pickDate(){LocalDate d=LocalDate.parse(date);DatePickerDialog picker=new DatePickerDialog(this,(v,y,m,dd)->setDate(LocalDate.of(y,m+1,dd)),d.getYear(),d.getMonthValue()-1,d.getDayOfMonth());picker.getDatePicker().setMaxDate(System.currentTimeMillis());picker.show();}
     private void quick(String type,String id,String label,int hour){
+        if(Schedule.MOOD.equals(type))greetingIndex=0;
         Intent i=new Intent(this,QuickLogActivity.class);i.putExtra("type",type);i.putExtra("date",date);i.putExtra("scheduleId",id);i.putExtra("label",label);i.putExtra("hour",hour);startActivity(i);
     }
     private void openReport(){startActivity(new Intent(this,ReportActivity.class).putExtra("endDate",date));}
@@ -128,59 +190,98 @@ public class MainActivity extends Activity {
     private static String hourText(int h){return (h<12?"오전 ":"오후 ")+(h%12==0?12:h%12)+"시";}
     private static String duration(int mins){return mins<60?mins+"분":mins/60+"시간"+(mins%60==0?"":" "+mins%60+"분");}
     private void renderSettings(){
-        hero("나만의 알림","생활에 맞춰 시간을 정해요.");
-        LinearLayout access=card();access.addView(u.text("알림 사용 상태",18,HomeUi.INK,true));
+        u.space(body,10);TextView title=u.title("알림을 받을 시간",27);u.heading(title);body.addView(title);
+        u.space(body,4);info(body,"필요한 알림만 켜 두세요. 꺼 둬도 기록은 그대로예요.");
+        u.space(body,13);
+        LinearLayout access=u.col();access.setBackground(u.bg(HomeUi.SAGE,16,false));u.pad(access,14,9);
         if(notificationsAllowed()){
-            info(access,"휴대폰 알림이 켜져 있어요. 알림을 누르면 작은 기록 창이 열려요.");
-        }else{info(access,"휴대폰 알림을 허용해야 정해진 시각에 알림을 받을 수 있어요.");u.space(access,5);access.addView(u.button("알림 허용하기",HomeUi.SAGE,HomeUi.INK,this::enableNotifications));}
-        if(Build.VERSION.SDK_INT>=31&&!ReminderScheduler.hasExactAccess(this)){
-            u.space(access,8);info(access,"현재는 대략적인 시간에 알려요. 절전 상태에서는 늦어질 수 있어요.");
-            u.space(access,4);access.addView(u.button("정확한 시간 알림 설정 (선택)",HomeUi.PAPER,HomeUi.INK,this::requestExactTime));
-        }else if(Build.VERSION.SDK_INT>=31){u.space(access,4);info(access,"정확한 시간 알림 권한이 켜져 있어요.");}
-        section("복약 알림");
+            LinearLayout bar=u.row();bar.addView(u.icon("bell",HomeUi.LEAF,19),new LinearLayout.LayoutParams(u.dp(19),u.dp(19)));u.space(bar,7);
+            u.weight(bar,u.text("휴대폰 알림 켜짐",15,HomeUi.LEAF,true));
+            TextView more=u.button(accessOpen?"접기":"자세히",HomeUi.SAGE,HomeUi.LEAF,()->{accessOpen=!accessOpen;redraw();});u.pad(more,4,4);more.setMinWidth(u.dp(48));bar.addView(more);access.addView(bar);
+        }else{
+            access.addView(u.text("휴대폰 알림이 꺼져 있어요.",16,HomeUi.INK,true));u.space(access,3);
+            info(access,"아래에서 시간을 정한 뒤 알림을 허용하면, 앱을 찾지 않고 바로 기록할 수 있어요.");u.space(access,7);
+            access.addView(u.button("휴대폰 알림 허용",HomeUi.LEAF,Color.WHITE,this::enableNotifications));
+        }
+        if(accessOpen&&notificationsAllowed()){
+            if(Build.VERSION.SDK_INT>=31&&!ReminderScheduler.hasExactAccess(this)){
+                info(access,"현재는 절전 상태에서 알림이 늦을 수 있어요. 원하면 정확한 시각 알림을 허용하세요.");
+                access.addView(u.button("정확한 시각 설정",HomeUi.SAGE,HomeUi.LEAF,this::requestExactTime));
+            }else info(access,"켜 둔 항목만 정한 시각에 알려요.");
+        }
+        body.addView(access);section("복약 알림");u.divider(body);
         List<Schedule> schedules=Store.getSchedules(this);boolean any=false;
-        for(Schedule s:schedules){if("MEDICATION".equals(s.type)){showSchedule(s);any=true;}}
-        if(!any){LinearLayout c=card();info(c,"복약 알림은 필요한 만큼 만들어 쓸 수 있어요.");}
-        body.addView(u.button("＋  복약 알림 추가",HomeUi.SAGE,HomeUi.INK,()->editSchedule(null)));u.space(body,12);
-        section("생활 체크인");
-        for(Schedule s:schedules)if(!"MEDICATION".equals(s.type))showSchedule(s);
-        LinearLayout privacy=card();privacy.addView(u.text("기록은 내 휴대폰에",17,HomeUi.INK,true));u.space(privacy,4);
-        info(privacy,"로그인이나 서버 전송 없이 기기에 저장해요. 잠금화면 알림은 휴대폰의 개인정보 설정에 따라 보일 수 있어요. 진료 보고서는 직접 공유할 때만 전달돼요.");
-        u.space(privacy,6);info(privacy,"기기의 설정 → 앱 → 하루리듬 → 저장공간에서 데이터를 삭제하면 기록과 알림 설정을 모두 지울 수 있어요.");
-        u.space(privacy,6);info(privacy,"복용과 생활을 돌아보기 위한 기록 도구예요. 복약 지시나 진단을 대신하지 않아요.");
+        for(Schedule s:schedules)if(Schedule.MEDICATION.equals(s.type)){showSchedule(s);any=true;}
+        if(!any){u.space(body,8);info(body,"등록한 복약 알림이 없어요.");}
+        TextView add=u.button("복약 알림 추가",HomeUi.PAPER,HomeUi.LEAF,()->editSchedule(null));
+        add.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.startIcon(add,"plus",HomeUi.LEAF,17,7);u.pad(add,3,3);body.addView(add);
+        section("마음과 생활");u.divider(body);for(Schedule s:schedules)if(!Schedule.MEDICATION.equals(s.type))showSchedule(s);
+        u.space(body,15);TextView privacy=u.button(privacyOpen?"내 기록 보관 안내 접기":"내 기록은 어디에 보관되나요?",HomeUi.PAPER,HomeUi.QUIET,()->{privacyOpen=!privacyOpen;redraw();});
+        privacy.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.startIcon(privacy,"lock",HomeUi.QUIET,17,7);u.pad(privacy,2,4);body.addView(privacy);
+        if(privacyOpen){
+            info(body,"로그인이나 서버 전송 없이 이 기기에 저장해요. 진료 보고서는 공유 대상을 직접 고를 때만 전달돼요.");
+            u.space(body,6);info(body,"휴대폰 설정에서 알림 내용의 잠금화면 표시를 바꿀 수 있어요. 앱 데이터나 앱을 삭제하면 기록이 지워질 수 있어요.");
+            u.space(body,6);info(body,"기분과 생활을 돌아보는 기록 도구예요. 진단이나 복약 지시를 대신하지 않아요.");
+        }
     }
-    private String kind(String type){switch(type){case "MEDICATION":return "복약";case "MOOD":return "마음 체크인";case "SLEEP":return "취침·기상과 수면";case "WALK":return "산책과 햇빛";default:return "하루 기록";}}
     private void showSchedule(Schedule s){
-        LinearLayout c=card();LinearLayout top=u.row();LinearLayout labels=u.col();
-        labels.addView(u.text(s.label,17,HomeUi.INK,true));labels.addView(u.text((s.enabled?"매일 ":"꺼짐 · ")+clock(s.hour,s.minute)+"  ·  "+kind(s.type),14,HomeUi.QUIET,false));u.weight(top,labels);
-        Switch on=new Switch(this);on.setMinHeight(u.dp(48));on.setMinWidth(u.dp(48));on.setContentDescription(s.label+" 알림 사용");on.setChecked(s.enabled);top.addView(on);c.addView(top);
+        LinearLayout lane=u.row();LinearLayout edit=u.row();u.pad(edit,2,7);edit.setMinimumHeight(u.dp(66));
+        LinearLayout words=u.col();TextView named=u.text(s.label,16,HomeUi.INK,true);words.addView(named);
+        TextView timing=u.text(clock(s.hour,s.minute)+(s.enabled?"  매일":"  알림 꺼짐"),14,HomeUi.QUIET,false);words.addView(timing);u.weight(edit,words);
+        edit.addView(u.icon("chevron-right",HomeUi.QUIET,14),new LinearLayout.LayoutParams(u.dp(15),u.dp(15)));
+        u.click(edit,HomeUi.PAPER,7,()->editSchedule(s));edit.setContentDescription(s.label+", "+clock(s.hour,s.minute)+", 설정 변경");
+        u.weight(lane,edit);u.space(lane,10);
+        Switch on=new Switch(this);on.setMinHeight(u.dp(48));on.setMinWidth(u.dp(48));on.setContentDescription(s.label+" 알림 사용");
+        on.setChecked(s.enabled);lane.addView(on);body.addView(lane);u.divider(body);
         on.setOnCheckedChangeListener((v,checked)->saveSchedule(new Schedule(s.id,s.label,s.type,s.hour,s.minute,checked),false));
-        LinearLayout actions=u.row();TextView edit=u.button("설정 변경",HomeUi.PAPER,HomeUi.INK,()->editSchedule(s));edit.setContentDescription(s.label+" 설정 변경");u.weight(actions,edit);
-        if(s.enabled){u.space(actions,6);TextView preview=u.button("지금 알림 받기",HomeUi.SAGE,HomeUi.INK,()->notifyNow(s));preview.setContentDescription(s.label+" 기록 알림 지금 받기");u.weight(actions,preview);}
-        u.space(c,4);c.addView(actions);
     }
     private void notifyNow(Schedule s){
         if(!notificationsAllowed()){enableNotifications();return;}
         boolean ok=ReminderScheduler.showNow(this,s.id);Toast.makeText(this,ok?"알림창에서 기록할 수 있어요.":"알림을 표시할 수 없어요. 알림 설정을 확인해 주세요.",Toast.LENGTH_SHORT).show();
     }
     private void editSchedule(Schedule old){
-        boolean add=old==null,med=add||"MEDICATION".equals(old.type);int[] time={add?8:old.hour,add?0:old.minute};
-        LinearLayout form=u.col();u.pad(form,20,8);EditText name=new EditText(this);name.setSingleLine(true);name.setTextSize(17);
-        if(med){TextView lab=u.text("알림 이름",14,HomeUi.QUIET,true);form.addView(lab);name.setHint("예: 아침 식후");name.setText(add?"":old.label);name.setContentDescription("복약 알림 이름");name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});form.addView(name);}
+        final boolean add=old==null,med=add||Schedule.MEDICATION.equals(old.type);
+        final int[] time={add?12:old.hour,add?30:old.minute};
+        LinearLayout form=u.col();u.pad(form,19,10);form.setFocusableInTouchMode(true);
+        final EditText name=new EditText(this);name.setSingleLine(true);name.setTextSize(16);name.setTextColor(HomeUi.INK);
+        ScrollView sc=new ScrollView(this);sc.addView(form);
+        TextView meal=u.text(med?"알림 이름":"알림 항목",13,HomeUi.QUIET,true);form.addView(meal);
+        if(med){name.setHint("예: 점심 식후");name.setText(add?"점심 식후":old.label);name.setContentDescription("복약 알림 이름");
+            name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});form.addView(name);}
         else form.addView(u.text(old.label,18,HomeUi.INK,true));
-        u.space(form,10);form.addView(u.text("매일 알림 받을 시각",14,HomeUi.QUIET,true));
-        TextView tm=u.button(clock(time[0],time[1]),HomeUi.SAGE,HomeUi.INK,()->{});tm.setContentDescription("알림 시각 "+tm.getText()+" 변경");tm.setTextSize(20);
+        u.space(form,11);form.addView(u.text("알림 받을 시각",13,HomeUi.QUIET,true));u.space(form,4);
+        TextView tm=u.button(clock(time[0],time[1]),HomeUi.SAGE,HomeUi.INK,()->{});tm.setTextSize(20);tm.setContentDescription("알림 시각 "+tm.getText()+" 변경");
         tm.setOnClickListener(v->new TimePickerDialog(this,(picker,h,m)->{time[0]=h;time[1]=m;tm.setText(clock(h,m));tm.setContentDescription("알림 시각 "+tm.getText()+" 변경");},time[0],time[1],false).show());
-        form.addView(tm);u.space(form,8);info(form,med?"실제 복약 기록은 분 없이 시 단위로 남겨요.":"이 시간에 알림을 눌러 생활 기록을 남길 수 있어요.");
-        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(add?"복약 알림 추가":"알림 설정").setView(form).setNegativeButton("취소",null).setPositiveButton("저장",null);
-        if(!add&&med)builder.setNeutralButton("알림 삭제",(d,w)->confirmRemove(old));
-        AlertDialog dialog=builder.create();
-        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            String text=med?name.getText().toString().trim():old.label;
-            if(text.isEmpty()){name.setError("알림 이름을 입력해 주세요.");name.requestFocus();return;}
-            Schedule s=new Schedule(add?"med_"+UUID.randomUUID():old.id,text,add?"MEDICATION":old.type,time[0],time[1],add||old.enabled);
-            saveSchedule(s,false);dialog.dismiss();Toast.makeText(this,"알림 설정을 저장했어요.",Toast.LENGTH_SHORT).show();
-        }));dialog.show();
+        form.addView(tm);u.space(form,6);
+        if(add){
+            // Editable names and local times, not dosing suggestions. No typing required.
+            LinearLayout presets=u.row();String[] labels={"아침 식후","점심 식후","저녁 식후"};int[] at={8,12,19};
+            for(int x=0;x<3;x++){final int j=x;TextView v=u.button(labels[x],HomeUi.PAPER,HomeUi.LEAF,()->{
+                name.setText(labels[j]);time[0]=at[j];time[1]=(j==1?30:0);tm.setText(clock(time[0],time[1]));tm.setContentDescription("알림 시각 "+tm.getText()+" 변경");});
+                u.pad(v,2,4);u.weight(presets,v);}form.addView(presets);info(form,"예시 이름과 시각이에요. 내 일정에 맞게 바꿔요.");
+        }else if(old.enabled){u.space(form,2);form.addView(u.button("오늘 기록 알림 받기",HomeUi.PAPER,HomeUi.LEAF,()->{
+                if(time[0]!=old.hour||time[1]!=old.minute||(med&&!old.label.equals(name.getText().toString().trim()))){
+                    Toast.makeText(this,"바꾼 설정을 먼저 저장한 뒤 알림을 확인해 주세요.",Toast.LENGTH_SHORT).show();return;
+                }
+                notifyNow(old);
+            }));}
+        AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(add?"복약 알림 추가":"알림 설정").setView(sc).setNegativeButton("취소",null).setPositiveButton("저장",null);
+        if(!add&&med)builder.setNeutralButton("삭제",(d,w)->confirmRemove(old));
+        AlertDialog dialog=builder.create();dialog.setOnShowListener(d->{
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                String text=med?name.getText().toString().trim():old.label;
+                if(text.isEmpty()){name.setError("알림 이름을 입력해 주세요.");name.requestFocus();return;}
+                if(med){for(Schedule existing:Store.getSchedules(this)){
+                    if((add||!existing.id.equals(old.id))&&Schedule.MEDICATION.equals(existing.type)
+                            &&existing.hour==time[0]&&existing.minute==time[1]&&text.equals(existing.label)){
+                        name.setError("같은 이름과 시각의 알림이 있어요. 그 항목을 켜거나 이름을 구분해 주세요.");name.requestFocus();return;
+                    }
+                }}
+                Schedule s=new Schedule(add?"med_"+UUID.randomUUID():old.id,text,add?"MEDICATION":old.type,time[0],time[1],add||old.enabled);
+                saveSchedule(s,false);dialog.dismiss();Toast.makeText(this,"알림 설정을 저장했어요.",Toast.LENGTH_SHORT).show();
+            });
+        });dialog.show();
     }
     private void confirmRemove(Schedule s){new AlertDialog.Builder(this).setTitle("이 알림을 삭제할까요?").setMessage("‘"+s.label+"’ 알림만 삭제해요. 이미 남긴 복약 기록은 유지돼요.").setNegativeButton("취소",null).setPositiveButton("알림 삭제",(d,w)->saveSchedule(s,true)).show();}
     private void saveSchedule(Schedule entry,boolean remove){

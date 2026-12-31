@@ -2,51 +2,110 @@ package com.harurhythm.app;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.text.Layout;
 import android.view.Gravity;
 import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Lightweight native components, shared only by the diary and reminder-settings screens. */
+/** Type, ink and small line drawings for the window journal. No remote fonts or image services. */
 final class HomeUi {
-    static final int PAPER = 0xfff8f4e9, CARD = 0xfffffcf4, INK = 0xff32463c, QUIET = 0xff526257,
-            SAGE = 0xffdce9d5, LEAF = 0xff47624f, HONEY = 0xfff5e2bb, ROSE = 0xfff3dfd5,
-            LINE = 0xffd8dbcb, SKY = 0xffe0e9e9;
+    static final int PAPER=0xfffbf9f2, CARD=0xfffffdf8, INK=0xff303b33, QUIET=0xff566257,
+            LEAF=0xff385a49, SAGE=0xffe3ebde, HONEY=0xfff4e8ce, ROSE=0xfff0e2da,
+            LINE=0xffd9dcd0, SKY=0xffe3eceb, LILAC=0xffebe5f0, PLUM=0xff62516c;
     final Context c;
-    HomeUi(Context c){this.c=c;}
-    int dp(float value){return Math.round(c.getResources().getDisplayMetrics().density * value);}
-    GradientDrawable bg(int color, int radius, boolean border){
+    HomeUi(Context context){c=context;}
+    int dp(float n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
+    GradientDrawable bg(int color,int radius,boolean edge){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));
-        if(border)d.setStroke(dp(1),LINE);return d;
+        if(edge)d.setStroke(dp(1),LINE);return d;
     }
-    void click(View v, int color, int radius, Runnable action){
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3036543e),bg(color,radius,false),null));
-        v.setClickable(true);v.setFocusable(true);v.setOnClickListener(x->action.run());
+    void click(View v,int color,int radius,Runnable run){
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x24385a49),bg(color,radius,false),null));
+        v.setFocusable(true);v.setOnClickListener(x->run.run());
+        v.setAccessibilityDelegate(new View.AccessibilityDelegate(){
+            @Override public void onInitializeAccessibilityNodeInfo(View host,AccessibilityNodeInfo node){
+                super.onInitializeAccessibilityNodeInfo(host,node);node.setClassName(android.widget.Button.class.getName());
+            }
+        });
     }
     LinearLayout col(){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.VERTICAL);return l;}
     LinearLayout row(){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
-    TextView text(String s,float size,int color,boolean bold){
-        TextView t=new TextView(c);t.setText(s);t.setTextSize(size);t.setTextColor(color);
-        t.setIncludeFontPadding(true); t.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
-        t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",Typeface.NORMAL));return t;
+    TextView text(String s,float size,int color,boolean heavy){
+        TextView t=new TextView(c); t.setText(s);t.setTextSize(size);t.setTextColor(color);
+        t.setTextLocale(java.util.Locale.KOREAN);t.setIncludeFontPadding(true);t.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY);
+        t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+        t.setTypeface(Typeface.create(heavy?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
+        return t;
     }
-    TextView button(String s,int color,int ink,Runnable action){
-        TextView t=text(s,15,ink,true); t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));pad(t,12,6);
-        click(t,color,14,action);t.setAccessibilityDelegate(new View.AccessibilityDelegate(){
-            @Override public void onInitializeAccessibilityNodeInfo(View host,android.view.accessibility.AccessibilityNodeInfo info){
-                super.onInitializeAccessibilityNodeInfo(host,info);info.setClassName(android.widget.Button.class.getName());
-            }
-        });return t;
+    TextView title(String s,int size){
+        TextView t=text(s,size,INK,true);t.setLetterSpacing(-.035f);t.setLineSpacing(dp(1),1f);return t;
     }
+    TextView button(String s,int fill,int ink,Runnable run){
+        TextView t=text(s,15,ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));pad(t,12,6);
+        click(t,fill,14,run);return t;
+    }
+    HomeGlyph glyph(String kind,int ink,int size){return new HomeGlyph(kind,ink,dp(size));}
+    View icon(String kind,int ink,int size){
+        android.widget.ImageView i=new android.widget.ImageView(c);i.setImageDrawable(glyph(kind,ink,size));i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);return i;
+    }
+    void startIcon(TextView t,String k,int color,int size,int gap){t.setCompoundDrawablesRelative(glyph(k,color,size),null,null,null);t.setCompoundDrawablePadding(dp(gap));}
     void space(LinearLayout l,int n){
         View v=new View(c);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         if(l.getOrientation()==LinearLayout.VERTICAL)l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));
         else l.addView(v,new LinearLayout.LayoutParams(dp(n),1));
     }
-    void weight(LinearLayout row,View v){row.addView(v,new LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1));}
-    void divider(LinearLayout col){View v=new View(c);v.setBackgroundColor(LINE);col.addView(v,new LinearLayout.LayoutParams(-1,dp(1)));}
+    void weight(LinearLayout row,View view){row.addView(view,new LinearLayout.LayoutParams(0,-2,1));}
+    void divider(LinearLayout box){
+        View line=new View(c);line.setBackgroundColor(LINE);line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+    }
+    void heading(TextView t){if(android.os.Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);}
+}
+
+/** Small bespoke line-mark set; each glyph shares a 24-unit ink grid. */
+final class HomeGlyph extends Drawable {
+    private final String kind;private final int size;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    HomeGlyph(String kind,int color,int size){this.kind=kind;this.size=size;p.setColor(color);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeWidth(1.65f);p.setStyle(Paint.Style.STROKE);setBounds(0,0,size,size);}
+    @Override public int getIntrinsicWidth(){return size;} @Override public int getIntrinsicHeight(){return size;}
+    @Override public void setAlpha(int a){p.setAlpha(a);invalidateSelf();} @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);invalidateSelf();}
+    @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    private void line(Canvas c,float...xy){Path q=new Path();q.moveTo(xy[0],xy[1]);for(int i=2;i<xy.length;i+=2)q.lineTo(xy[i],xy[i+1]);c.drawPath(q,p);}
+    private void dot(Canvas c,float x,float y,float r){p.setStyle(Paint.Style.FILL);c.drawCircle(x,y,r,p);p.setStyle(Paint.Style.STROKE);}
+    @Override public void draw(Canvas g){
+        Rect b=getBounds();g.save();g.translate(b.left,b.top);g.scale(b.width()/24f,b.height()/24f);
+        Path q=new Path();
+        switch(kind){
+            case "cat":
+                q.moveTo(3.5f,12);q.lineTo(3.8f,4.3f);q.quadTo(4,3.5f,4.8f,4);q.lineTo(9,7);q.quadTo(12,6,15,7);q.lineTo(19.3f,4);q.quadTo(20.2f,3.5f,20.3f,4.5f);q.lineTo(20.5f,12);q.cubicTo(24,20,15,21.2f,12,21);q.cubicTo(6,21.2f,.6f,17.5f,3.5f,12);g.drawPath(q,p);dot(g,8,13,1);dot(g,16,13,1);line(g,11,15,12,16,13,15);break;
+            case "home":
+                q.moveTo(3,11);q.lineTo(12,3.8f);q.lineTo(21,11);q.moveTo(5.6f,10);q.lineTo(5.6f,19);q.quadTo(5.6f,20.5f,7,20.5f);q.lineTo(17,20.5f);q.quadTo(18.4f,20.5f,18.4f,19);q.lineTo(18.4f,10);g.drawPath(q,p);g.drawRoundRect(10,14,14,20.5f,1,1,p);break;
+            case "bell":
+                q.moveTo(4,17);q.cubicTo(6.5f,15,6,12,6.3f,10);q.cubicTo(6.8f,3.4f,17.2f,3.4f,17.7f,10);q.quadTo(17.8f,15,20,17);q.lineTo(4,17);g.drawPath(q,p);g.drawArc(9.7f,17,14.4f,21,5,170,false,p);line(g,12,3.3f,12,4.7f);break;
+            case "report":
+                g.drawRoundRect(4,3,20,21.2f,2.4f,2.4f,p);line(g,7.5f,15.5f,10.5f,12,13,13,16.5f,8.5f);line(g,7.5f,18,16,18);break;
+            case "pill":
+                g.save();g.rotate(40,12,12);g.drawRoundRect(7.3f,2.8f,16.7f,21.2f,4.7f,4.7f,p);line(g,7.4f,12,16.6f,12);g.restore();break;
+            case "moon":
+                q.moveTo(18.8f,15.9f);q.cubicTo(11,17.1f,7.3f,11.5f,9.5f,4);q.cubicTo(.8f,7.4f,3,18.9f,11,20);q.quadTo(16,20.6f,18.8f,15.9f);g.drawPath(q,p);line(g,16.5f,5,16.5f,8.5f);line(g,14.8f,6.75f,18.2f,6.75f);break;
+            case "sun":
+                g.drawCircle(12,12,4.2f,p);for(int i=0;i<8;i++){g.save();g.rotate(45*i,12,12);line(g,12,2.8f,12,5.2f);g.restore();}break;
+            case "note":
+                g.drawRoundRect(4,3.5f,19.2f,20.5f,2,2,p);line(g,8,8.5f,15.5f,8.5f);line(g,8,12,14,12);line(g,8,15.5f,12,15.5f);break;
+            case "calendar":
+                g.drawRoundRect(3.5f,5.5f,20.5f,20.5f,2.2f,2.2f,p);line(g,4,10.2f,20,10.2f);line(g,7.5f,3,7.5f,7.5f);line(g,16.5f,3,16.5f,7.5f);dot(g,8,14.7f,1);dot(g,12,14.7f,1);break;
+            case "leaf":
+                q.moveTo(4,18.7f);q.cubicTo(3,9,8,4.5f,20,4.3f);q.cubicTo(20,15,14,19.5f,6,18.3f);g.drawPath(q,p);line(g,3.2f,21,15.2f,9);break;
+            case "chevron-left":line(g,14.8f,5,7.7f,12,14.8f,19);break;
+            case "chevron-right":line(g,9.2f,5,16.3f,12,9.2f,19);break;
+            case "down":line(g,5.5f,9.1f,12,15,18.5f,9.1f);break;
+            case "plus":line(g,12,4,12,20);line(g,4,12,20,12);break;
+            case "check":line(g,4,12.2f,9.7f,17.5f,20,6.7f);break;
+            case "lock":g.drawRoundRect(5,10,19,20.8f,2,2,p);g.drawArc(8,3,16,16,180,180,false,p);dot(g,12,15.5f,1.1f);break;
+        }g.restore();
+    }
 }

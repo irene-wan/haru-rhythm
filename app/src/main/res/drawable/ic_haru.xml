@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original folded-paper cat and three daily rhythm seeds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#E5EBD9" android:pathData="M10,2h44q8,0 8,8v44q0,8 -8,8h-44q-8,0 -8,-8v-44q0,-8 8,-8z"/>
+    <path android:fillColor="#CE9F66" android:pathData="M12,27l-1,-16q0,-2 2,-1l13,8q6,-2 13,0l11,-8q2,-1 2,1l-1,17q5,7 2,14q-4,10 -22,10q-16,0 -21,-9q-4,-8 2,-16z"/>
+    <path android:fillColor="#F6DAB1" android:pathData="M15,15l8,5l-7,4zM48,15l-8,5l7,4z"/>
+    <path android:fillColor="#FFEBC9" android:pathData="M17,39q0,-8 7,-9q5,-1 8,3q4,-4 9,-3q8,1 7,10q-1,8 -16,8q-14,0 -15,-9z"/>
+    <path android:fillColor="#3F5146" android:pathData="M20,32q2,-3 5,0q1,2 -1,2q-2,-2 -3,0q-2,0 -1,-2zM39,32q2,-3 5,0q1,2 -1,2q-2,-2 -3,0q-2,0 -1,-2zM29,36q3,-2 6,0l-3,3z"/>
+    <path android:fillColor="#688168" android:pathData="M22,55q-2,-4 1,-5q3,1 2,5zM30,56q-2,-6 2,-8q4,2 2,8zM39,55q-1,-4 2,-5q3,1 1,5z"/>
+</vector>

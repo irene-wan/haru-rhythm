@@ -15,5 +15,11 @@ final class HaruTypography {
             return display;
         }
     }
+    private static Typeface tea;
+    static synchronized Typeface teaWordmark(Context context){
+        if(tea==null){try{tea=Typeface.createFromAsset(context.getAssets(),"fonts/HaruTeaWordmark.otf");}
+            catch(RuntimeException ex){tea=Typeface.create("serif",Typeface.BOLD);}}
+        return tea;
+    }
     static void apply(TextView t,float sp){t.setTypeface(display(t.getContext()));t.setTextSize(sp);t.setLetterSpacing(0f);}
 }

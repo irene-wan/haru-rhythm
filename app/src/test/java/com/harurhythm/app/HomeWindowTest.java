@@ -124,7 +124,10 @@ public final class HomeWindowTest {
             content.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
             content.layout(0,0,width,height);
             for(String label:new String[]{"복약 기록","마음 기록","알림 설정","진료 보고서","하루 기록","내 마을"}){
-                View v=find(a,label,false);int[] pos=new int[2],base=new int[2];v.getLocationInWindow(pos);content.getLocationInWindow(base);
+                View v=match(content,label,false);
+                if(v==null)v=match(content,label,true);
+                if(v==null)v=match(content,label+", 현재 화면",true);
+                assertNotNull("Accessible large-font control: "+label,v);int[] pos=new int[2],base=new int[2];v.getLocationInWindow(pos);content.getLocationInWindow(base);
                 assertTrue(label+" touch height",v.getHeight()>=Math.round(48*density)-1);
                 int x=pos[0]-base[0];assertTrue(label+" horizontal overflow",x>=0&&x+v.getWidth()<=width+1);
             }

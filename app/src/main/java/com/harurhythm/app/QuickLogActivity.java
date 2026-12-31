@@ -32,7 +32,7 @@ public class QuickLogActivity extends Activity {
     private final String[] keys={"mood","energy","pleasure"};
     private final int[] answers={-1,-1,-1};
     private static final String[] TOPICS={"기분","에너지","흥미와 즐거움"};
-    private static final String[] QUESTIONS={"지금 마음은 어때?","지금 기운은 어때?","오늘 흥미와 즐거움은 어땠어?"};
+    private static final String[] QUESTIONS={"지금 기분은 어때요?","지금 기운은 어때요?","오늘 흥미와 즐거움은 어땠어요?"};
     private static final String[][] CHOICES={{"많이 가라앉음","조금 가라앉음","평소처럼","조금 들뜸","많이 들뜸"},
         {"아주 낮음","조금 낮음","평소처럼","조금 높음","아주 높음"},{"거의 없었음","조금 적었음","평소처럼","조금 많았음","아주 많았음"}};
     private int step,bedH=-1,bedM,wakeH=-1,wakeM,sleep=-1,walk=-1,sun=-1,pickerH,pickerM;
@@ -86,7 +86,10 @@ public class QuickLogActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);else w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         setFinishOnTouchOutside(false);render(false);
         int width=getResources().getDisplayMetrics().widthPixels;
-        w.setLayout(Math.min(u.dp(480),width-u.dp(u.theme==VillageTheme.D?28:0)),WindowManager.LayoutParams.WRAP_CONTENT);
+        int dialogWidth=Math.min(u.dp(480),width);
+        if(u.theme==VillageTheme.D){int inset=width-u.dp(22);
+            dialogWidth=Math.min(inset,"MOOD".equals(type)&&!u.large()?Math.min(u.dp(334),Math.max(u.dp(268),Math.round(width*.74f))):u.dp(450));}
+        w.setLayout(dialogWidth,WindowManager.LayoutParams.WRAP_CONTENT);
         if(state!=null&&!pickerKind.isEmpty()){String k=pickerKind;page.post(()->openPicker(k,true));}
     }
     private void seed(JSONObject j){
@@ -128,12 +131,21 @@ public class QuickLogActivity extends Activity {
     private void render(boolean turnPage){
         error=null;memoInput=null;
         ScrollView next=new LetterScroll();next.setFillViewport(false);next.setVerticalScrollBarEnabled(true);
-        next.setBackground(u.surface(u.theme.paper,u.theme==VillageTheme.D?16:21,false));next.setClipToOutline(true);
-        page=u.col();page.setPadding(u.dp(17),u.dp(4),u.dp(17),u.dp(13));page.setFocusableInTouchMode(true);page.setFocusable(true);
+        android.graphics.drawable.GradientDrawable paper=u.surface(u.theme.paper,u.theme==VillageTheme.D?13:20,false);
+        if(u.theme!=VillageTheme.D){float r=u.dp(20);paper.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});}
+        else paper.setStroke(u.dp(1),0xffdfd0b6);
+        next.setBackground(paper);next.setClipToOutline(true);
+        page=u.col();int side=u.theme==VillageTheme.A?22:u.theme==VillageTheme.D?16:18;
+        page.setPadding(u.dp(side),u.dp(6),u.dp(side),u.dp(10));page.setFocusableInTouchMode(true);page.setFocusable(true);
         next.addView(page);setContentView(next);scroll=next;
-        LinearLayout mast=u.row();u.weighted(mast,u.stamp(date,section()),0);
+        boolean mood="MOOD".equals(type)&&!inMemo;
+        if(mood&&u.theme!=VillageTheme.D){View handle=new View(this);handle.setBackground(u.surface(0xffbfc2b8,2,false));
+            LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(u.dp(30),u.dp(3));hp.gravity=Gravity.CENTER_HORIZONTAL;page.addView(handle,hp);}
+        LinearLayout mast=u.row();if(mood)u.moodMast(mast,step,date);else u.weighted(mast,u.stamp(date,section()),0);
         Button close=u.quiet(inMemo&&!"NOTE".equals(type)?"돌아가기":"닫기",this::closeSheet);
-        close.setTextSize(14);close.setContentDescription(inMemo&&!"NOTE".equals(type)?"메모에서 기록으로 돌아가기":"저장하지 않고 기록창 닫기");
+        close.setTextSize(14);
+        if(mood){close.setText("×");close.setTextSize(22);close.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));u.pad(close,0,0);}
+        close.setContentDescription(inMemo&&!"NOTE".equals(type)?"메모에서 기록으로 돌아가기":"저장하지 않고 기록창 닫기");
         mast.addView(close);u.add(page,mast,0);
         if(inMemo)memoPanel();else switch(type){case "MOOD":moodPanel();break;case "MEDICATION":medPanel();break;case "SLEEP":sleepPanel();break;default:walkPanel();}
         if(turnPage&&!first){u.mildTransition(page);if("MOOD".equals(type)&&!inMemo)page.announceForAccessibility("질문 "+(step+1)+"번. "+QUESTIONS[step]);}
@@ -150,26 +162,30 @@ public class QuickLogActivity extends Activity {
     private void moodPanel(){
         int k=step;
         // One question and its position, not three repeated topic labels and a fake tab bar.
-        u.hero(page,TOPICS[k]+"   "+(k+1)+" / 3",QUESTIONS[k],null,u.theme.wash);
+        u.moodHero(page,QUESTIONS[k],k);
         LinearLayout list=u.col();u.separator(list,0);
         int existing=initial.optInt(keys[k],-1), selected=answers[k]>0?answers[k]:answers[k]==0?-1:existing;
         for(int n=1;n<=5;n++){
             final int score=n;boolean active=n==selected;
-            String label=n+"   "+CHOICES[k][n-1];
+            String label=CHOICES[k][n-1];
             Button b=u.button(label,active?u.theme.wash:Color.TRANSPARENT,u.theme.ink,false,()->answer(score));
-            SpannableString sp=new SpannableString(label);sp.setSpan(new android.text.style.RelativeSizeSpan(.84f),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sp.setSpan(new ForegroundColorSpan(u.theme.muted),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);b.setText(sp);
-            b.setTextSize(16);b.setCompoundDrawablesRelative(null,null,new ScoreMark(u.theme.muted,u.dp(20),active),null);b.setSelected(active);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(b,4,5);
+            b.setTextSize(16);ScoreMark mark=new ScoreMark(u.theme.muted,u.dp(22),active);
+            boolean right=u.theme==VillageTheme.A;
+            b.setCompoundDrawablesRelative(right?null:mark,null,right?mark:null,null);b.setCompoundDrawablePadding(u.dp(9));
+            b.setSelected(active);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(b,3,5);
+            int hit=right?53:u.theme==VillageTheme.C?57:48;b.setMinHeight(u.dp(hit));b.setMinimumHeight(u.dp(hit));
             b.setBackground(u.ripple(active?u.theme.wash:Color.TRANSPARENT,0,false));
             b.setContentDescription(TOPICS[k]+", "+n+"점, "+CHOICES[k][n-1]+(active?", 선택됨":""));
             u.add(list,b,0);u.separator(list,0);
         }
         u.add(page,list,10);
         LinearLayout foot=u.row();
-        if(k>0)u.weighted(foot,u.quiet("이전 질문",()->{step--;render(true);}),0);
-        u.weighted(foot,u.quiet(existing>0?"기존 답 유지":"건너뛰기",()->answer(0)),k>0?4:0);
-        u.weighted(foot,u.quiet("메모 추가",()->{inMemo=true;render(false);focusMemo();}),4);
-        u.add(page,foot,3);
+        Button memo=u.quiet("메모 추가",()->{inMemo=true;render(false);focusMemo();});memo.setTextSize(13);memo.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        if(!u.large())memo.setCompoundDrawablesRelative(new HomeGlyph("pen",u.theme.muted,u.dp(15)),null,null,null);memo.setCompoundDrawablePadding(u.dp(5));
+        u.weighted(foot,memo,0);
+        if(k>0){Button prev=u.quiet("이전 질문",()->{step--;render(true);});prev.setTextSize(13);u.weighted(foot,prev,2);}
+        Button pass=u.quiet(existing>0?"기존 답 유지":"건너뛰기",()->answer(0));pass.setTextSize(13);pass.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);u.weighted(foot,pass,2);
+        u.add(page,foot,u.theme==VillageTheme.C?22:3);
         if(k==0)cleanupLink("기존 점수 정정",new String[]{"기분","에너지","흥미와 즐거움"},new String[][]{{"mood"},{"energy"},{"pleasure"}});
     }
     private void answer(int score){

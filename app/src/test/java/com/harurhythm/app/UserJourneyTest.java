@@ -42,7 +42,7 @@ public class UserJourneyTest {
         Intent requested=Shadows.shadowOf(main).getNextStartedActivity();
         assertEquals("MOOD",requested.getStringExtra("type"));
         QuickLogActivity mood=Robolectric.buildActivity(QuickLogActivity.class,requested).setup().get();
-        tap(mood,"2   ");tap(mood,"4   ");tap(mood,"5   ");
+        tap(mood,"조금 가라앉음");tap(mood,"조금 높음");tap(mood,"아주 많았음");
         assertTrue(mood.isFinishing());
         JSONObject d=Store.getDay(c,Store.today());
         assertEquals(2,d.getInt("mood"));assertEquals(4,d.getInt("energy"));assertEquals(5,d.getInt("pleasure"));

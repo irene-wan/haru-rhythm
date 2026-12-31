@@ -68,6 +68,37 @@ final class QuickPaper {
         add(parent,pair,0);
         if(subtitle!=null&&!subtitle.isEmpty())add(parent,text(subtitle,14,theme.muted,false),6);
     }
+    void moodHero(LinearLayout page,String question,int step){
+        boolean tea=theme==VillageTheme.A,water=theme==VillageTheme.C;
+        if(tea){
+            LinearLayout art=row();art.setGravity(Gravity.CENTER_VERTICAL);art.setBaselineAligned(false);
+            View dash=new View(a);dash.setBackground(surface(0xff496154,2,false));art.addView(dash,new LinearLayout.LayoutParams(dp(20),dp(3)));
+            TextView number=text((step+1)+" / 3",12,theme.muted,false);pad(number,6,0);weighted(art,number,0);
+            int width=large()||narrow()?126:164,height=large()||narrow()?66:83;
+            art.addView(new TeaCompanion(a),new LinearLayout.LayoutParams(dp(width),dp(height)));
+            add(page,art,0);TextView q=moodQuestion(question,23);add(page,q,3);
+        }else if(water){
+            LinearLayout line=row();int side=narrow()||large()?66:97;
+            line.addView(new BrushTailPortraitView(a),new LinearLayout.LayoutParams(dp(side),dp(side)));
+            int split=question.lastIndexOf(' ');String twoLines=split>0?question.substring(0,split)+"\n"+question.substring(split+1):question;
+            weighted(line,moodQuestion(twoLines,25),8);add(page,line,3);
+        }else{
+            TextView q=moodQuestion(question,21);q.setGravity(Gravity.CENTER);add(page,q,0);
+        }
+    }
+    private TextView moodQuestion(String s,int size){
+        TextView q=text(s,size,theme.ink,true);q.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));q.setLetterSpacing(-.045f);
+        if(android.os.Build.VERSION.SDK_INT>=28)q.setAccessibilityHeading(true);return q;
+    }
+    void moodMast(LinearLayout mast,int step,String date){
+        if(theme==VillageTheme.D){
+            mast.addView(new BrushTailPortraitView(a),new LinearLayout.LayoutParams(dp(38),dp(38)));
+        }
+        LinearLayout words=col();TextView name=text(theme==VillageTheme.D?"꼬리붓":"마음 기록",14,theme.ink,true);words.addView(name);
+        if(!date.equals(Store.today()))words.addView(text(date.replace('-','.'),12,theme.muted,false));
+        weighted(mast,words,theme==VillageTheme.D?5:0);
+        if(theme!=VillageTheme.A){TextView n=text((step+1)+" / 3",12,theme.muted,true);mast.addView(n);}
+    }
     TextView stamp(String date,String section){
         String ds=LocalDate.parse(date).format(DateTimeFormatter.ofPattern("M월 d일 E요일",Locale.KOREAN));
         return text(section+"  ·  "+ds,13,theme.muted,true);
@@ -77,5 +108,35 @@ final class QuickPaper {
         if(a.getSharedPreferences("ui",android.content.Context.MODE_PRIVATE).getBoolean("scene_motion",true)&&ValueAnimator.areAnimatorsEnabled()&&(am==null||!am.isTouchExplorationEnabled())){
             v.setAlpha(.78f);v.animate().alpha(1f).setDuration(125).start();
         }
+    }
+}
+
+
+/** A companion with four feet planted next to a glazed cup. Unlike a framed avatar,
+ * it shares the same face, silhouette, feet and cel as the cat out in the tea garden. */
+final class TeaCompanion extends View{
+    private final VillageCatRenderer cat;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path shape=new Path();private final boolean motion;
+    private final long since=android.os.SystemClock.uptimeMillis();
+    TeaCompanion(Activity a){super(a);cat=VillageCatRenderer.body(a);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        AccessibilityManager am=a.getSystemService(AccessibilityManager.class);
+        motion=a.getSharedPreferences("ui",0).getBoolean("scene_motion",true)&&ValueAnimator.areAnimatorsEnabled()&&(am==null||!am.isTouchExplorationEnabled());}
+    private void fill(int c){p.setStyle(Paint.Style.FILL);p.setColor(c);}
+    private void edge(int c,float w){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(w);p.setColor(c);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);}
+    @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus)invalidate();}
+    @Override protected void onDraw(Canvas c){super.onDraw(c);
+        float k=Math.min(getWidth()/170f,getHeight()/85f);int sc=c.save();c.translate((getWidth()-k*170)/2,(getHeight()-k*85)/2);c.scale(k,k);
+        boolean live=motion&&isShown()&&hasWindowFocus()&&getWindowVisibility()==VISIBLE;
+        float time=live?(android.os.SystemClock.uptimeMillis()-since)/1000f:0f;
+        cat.drawPose(c,68,77,154,"sniff",.88f+time,0,false,!live);
+        fill(0xffdbdacf);c.drawOval(131,74.6f,160,79,p);edge(0xff8d8778,.9f);c.drawOval(131,74,160,78,p);
+        edge(0xff70685a,1.3f);c.drawOval(153,66,160,72,p);
+        shape.reset();shape.moveTo(135,66);shape.cubicTo(136,80,151,80,155,66);shape.close();fill(0xff99afb2);c.drawPath(shape,p);edge(0xff70685a,1);c.drawPath(shape,p);
+        fill(0xffd2a566);c.drawOval(135,64.4f,155,68.2f,p);edge(0xff776853,1f);c.drawOval(135,64.4f,155,68.2f,p);
+        for(int i=0;i<2;i++){
+            float phase=(time*.46f+i*.5f)%1f;float x=141+i*6,y=62-phase*11;
+            edge(0xff8b9c9c,1);p.setAlpha((int)(100*Math.sin(phase*Math.PI)));
+            shape.reset();shape.moveTo(x,y);shape.cubicTo(x+3,y-1,x-1,y-4,x+.8f,y-6);c.drawPath(shape,p);
+        }p.setAlpha(255);c.restoreToCount(sc);if(live)postInvalidateDelayed(70);
     }
 }

@@ -80,6 +80,19 @@ final class HomeGlyph extends Drawable {
         Rect b=getBounds();g.save();g.translate(b.left,b.top);g.scale(b.width()/24f,b.height()/24f);
         Path q=new Path();
         switch(kind){
+            case "path":
+                g.drawCircle(5,18,2,p);g.drawCircle(18,5.5f,2,p);q.moveTo(8,18);q.cubicTo(25,18,1,7,15,6.2f);g.drawPath(q,p);break;
+            case "overview":
+                line(g,3,9,3,3,9,3);line(g,15,3,21,3,21,9);line(g,21,15,21,21,15,21);line(g,9,21,3,21,3,15);
+                dot(g,12,12,1.5f);break;
+            case "nearby":
+                g.drawCircle(10,10,6.3f,p);line(g,15,15,21,21);line(g,7.4f,10,12.6f,10);line(g,10,7.4f,10,12.6f);break;
+            case "sprig":
+                q.moveTo(11,21);q.quadTo(11,14,18,5);g.drawPath(q,p);q.reset();p.setStyle(Paint.Style.FILL);
+                q.moveTo(12,13);q.quadTo(10,5,21,2);q.quadTo(21,10,12,13);g.drawPath(q,p);
+                q.reset();q.moveTo(10.8f,18);q.quadTo(2,17,2,8);q.quadTo(10,9,10.8f,18);g.drawPath(q,p);p.setStyle(Paint.Style.STROKE);break;
+            case "pen":
+                line(g,4,20,5.5f,14.3f,15.6f,4,20,8.2f,10,18.4f,4,20);line(g,13.7f,6.1f,18.1f,10.2f);break;
             case "heart":
                 q.moveTo(12,20);q.cubicTo(10,18,3,13.8f,3,8.7f);q.cubicTo(3,3.7f,9,2.9f,12,7);q.cubicTo(15,2.9f,21,3.9f,21,8.7f);q.cubicTo(21,13.7f,14,18,12,20);g.drawPath(q,p);break;
             case "flowerbed":
@@ -116,4 +129,34 @@ final class HomeGlyph extends Drawable {
             case "lock":g.drawRoundRect(5,10,19,20.8f,2,2,p);g.drawArc(8,3,16,16,180,180,false,p);dot(g,12,15.5f,1.1f);break;
         }g.restore();
     }
+}
+
+
+/** Single hand-lettered enamel wayfinding sign. The edge and nail marks scale with density,
+ * never with the length of the translated text. */
+final class FieldSign extends Drawable {
+    private final float d;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path sign=new Path();
+    FieldSign(Context c){d=c.getResources().getDisplayMetrics().density;}
+    private void sign(float left,float top,float right,float bottom,float r){
+        sign.reset();sign.moveTo(left+r*2,top);sign.lineTo(right-r*2,top);
+        sign.quadTo(right-r*1.7f,top+r*1.2f,right,top+r*1.5f);sign.lineTo(right,bottom-r*1.5f);
+        sign.quadTo(right-r*1.7f,bottom-r*1.2f,right-r*2,bottom);sign.lineTo(left+r*2,bottom);
+        sign.quadTo(left+r*1.7f,bottom-r*1.2f,left,bottom-r*1.5f);sign.lineTo(left,top+r*1.5f);
+        sign.quadTo(left+r*1.7f,top+r*1.2f,left+r*2,top);sign.close();
+    }
+    public void draw(Canvas c){Rect b=getBounds();float l=b.left+1.5f*d,t=b.top+2*d,r=b.right-1.5f*d,z=b.bottom-2*d;
+        sign(l,t+d,r,z+d,3*d);p.setStyle(Paint.Style.FILL);p.setColor(0xff976e45);c.drawPath(sign,p);
+        sign(l,t,r,z,3*d);p.setColor(0xfffff1d6);c.drawPath(sign,p);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(d);p.setColor(0xff765a3d);c.drawPath(sign,p);
+        sign(l+3*d,t+3*d,r-3*d,z-3*d,2.5f*d);p.setStrokeWidth(.7f*d);p.setColor(0xffc6a57a);c.drawPath(sign,p);
+        p.setStyle(Paint.Style.FILL);p.setColor(0xff8d6e4e);c.drawCircle(l+6*d,(t+z)/2,1*d,p);c.drawCircle(r-6*d,(t+z)/2,1*d,p);
+    }
+    public void setAlpha(int a){}public void setColorFilter(ColorFilter f){}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+}
+
+final class NavUnderline extends Drawable {
+    private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final float dp;
+    NavUnderline(Context c,int color){p.setColor(color);dp=c.getResources().getDisplayMetrics().density;}
+    public void draw(Canvas c){Rect b=getBounds();float y=b.bottom-2*dp;c.drawRoundRect(b.exactCenterX()-9*dp,y,b.exactCenterX()+9*dp,y+1.5f*dp,dp,dp,p);}
+    public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 }

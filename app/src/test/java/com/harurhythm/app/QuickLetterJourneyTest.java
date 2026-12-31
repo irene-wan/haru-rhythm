@@ -41,10 +41,14 @@ public class QuickLetterJourneyTest {
     private static void desc(QuickLogActivity a,String prefix){
         View v=view(a,w->w.getContentDescription()!=null&&w.getContentDescription().toString().startsWith(prefix));assertNotNull(prefix,v);assertTrue(v.performClick());
     }
+    private static void tapScore(QuickLogActivity a,int n){
+        View v=view(a,w->w.isClickable()&&w.getContentDescription()!=null&&w.getContentDescription().toString().contains(", "+n+"점, "));
+        assertNotNull("choice "+n,v);assertTrue(v.performClick());
+    }
     private static void idle(){Shadows.shadowOf(Looper.getMainLooper()).idle();}
     @Test public void threeAnswersOrPassWithoutInventingValues(){
         QuickLogActivity a=open("MOOD",date).get();assertNull(view(a,v->v instanceof EditText));
-        tap(a,"1   ");tap(a,"건너뛰기");tap(a,"2   ");assertTrue(a.isFinishing());
+        tapScore(a,1);tap(a,"건너뛰기");tapScore(a,2);assertTrue(a.isFinishing());
         JSONObject d=Store.getDay(context,date);assertEquals(1,d.optInt("mood"));assertFalse(d.has("energy"));assertEquals(2,d.optInt("pleasure"));
     }
     @Test public void declineEverythingDoesNotCreateAnEmptyDay(){
@@ -53,21 +57,21 @@ public class QuickLetterJourneyTest {
         assertTrue(a.isFinishing());assertTrue(Store.getDays(context,date,date).isEmpty());
     }
     @Test public void stepAndChosenAnswersSurviveRecreationAndBack()throws Exception{
-        ActivityController<QuickLogActivity> c=open("MOOD",date);QuickLogActivity a=c.get();tap(a,"2   ");tap(a,"5   ");
-        a=c.recreate().get();assertNotNull(text(a,"오늘 흥미와 즐거움은"));tap(a,"이전 질문");tap(a,"3   ");tap(a,"4   ");
+        ActivityController<QuickLogActivity> c=open("MOOD",date);QuickLogActivity a=c.get();tapScore(a,2);tapScore(a,5);
+        a=c.recreate().get();assertNotNull(text(a,"오늘 흥미와 즐거움은"));tap(a,"이전 질문");tapScore(a,3);tapScore(a,4);
         JSONObject d=Store.getDay(context,date);assertEquals(2,d.getInt("mood"));assertEquals(3,d.getInt("energy"));assertEquals(4,d.getInt("pleasure"));
     }
     @Test public void closeNeverWritesPartialMood(){
-        QuickLogActivity a=open("MOOD",date).get();tap(a,"1   ");tap(a,"닫기");
+        QuickLogActivity a=open("MOOD",date).get();tapScore(a,1);desc(a,"저장하지 않고 기록창 닫기");
         AlertDialog choice=ShadowAlertDialog.getLatestAlertDialog();assertNotNull(choice);
         choice.getButton(DialogInterface.BUTTON_NEUTRAL).performClick();idle();assertTrue(a.isFinishing());
         assertTrue(Store.getDays(context,date,date).isEmpty());
     }
     @Test public void memoIsExplicitAndDoesNotCompleteOtherFields(){
-        QuickLogActivity a=open("MOOD",date).get();tap(a,"2   ");tap(a,"메모 추가");
+        QuickLogActivity a=open("MOOD",date).get();tapScore(a,2);tap(a,"메모 추가");
         EditText edit=(EditText)view(a,v->v instanceof EditText);assertNotNull(edit);edit.setText("합성 메모");tap(a,"메모 저장");
         assertNotNull(text(a,"지금 기운은"));assertEquals("합성 메모",Store.getDay(context,date).optString("note"));
-        assertFalse(Store.getDay(context,date).has("mood"));tap(a,"3   ");tap(a,"2   ");
+        assertFalse(Store.getDay(context,date).has("mood"));tapScore(a,3);tapScore(a,2);
         assertEquals("합성 메모",Store.getDay(context,date).optString("note"));
     }
     @Test public void oneOutdoorAnswerAndZeroStaySeparate(){
@@ -111,7 +115,7 @@ public class QuickLetterJourneyTest {
         assertEquals("other",row.getJSONArray("meds").getJSONObject(0).getString("scheduleId"));
     }
     @Test public void leavingEarlyCanExplicitlySaveOnlyChosenAnswers(){
-        QuickLogActivity a=open("MOOD",date).get();tap(a,"4   ");tap(a,"닫기");
+        QuickLogActivity a=open("MOOD",date).get();tapScore(a,4);desc(a,"저장하지 않고 기록창 닫기");
         AlertDialog choice=ShadowAlertDialog.getLatestAlertDialog();assertNotNull(choice);
         choice.getButton(DialogInterface.BUTTON_POSITIVE).performClick();idle();JSONObject row=Store.getDay(context,date);
         assertEquals(4,row.optInt("mood"));assertFalse(row.has("energy"));assertFalse(row.has("pleasure"));

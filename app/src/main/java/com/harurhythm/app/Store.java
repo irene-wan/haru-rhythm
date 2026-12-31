@@ -116,6 +116,23 @@ public final class Store {
         } catch (JSONException e) { throw unreadable(); }
     }
 
+    /** Undo one explicit medication record; a missing entry is not a skipped dose. */
+    public static synchronized void removeMedication(Context c,String day,String scheduleId) {
+        if(scheduleId==null||scheduleId.trim().isEmpty()) throw new IllegalArgumentException("복약 항목이 없어요.");
+        JSONObject current=getDay(c,day);JSONArray old=current.optJSONArray("meds");if(old==null)return;
+        JSONArray kept=new JSONArray();boolean removed=false;
+        try{
+            for(int j=0;j<old.length();j++){
+                Object row=old.get(j);
+                if(row instanceof JSONObject&&scheduleId.equals(((JSONObject)row).optString("scheduleId")))removed=true;
+                else kept.put(row);
+            }
+            if(!removed)return;
+            if(kept.length()==0)current.remove("meds");else current.put("meds",kept);
+            put(prefs(c),DAY+day,current.toString());
+        }catch(JSONException ex){throw unreadable();}
+    }
+
     public static synchronized void appendNote(Context c,String day,String note) {
         if(note==null || note.trim().isEmpty()) return;
         JSONObject current=getDay(c,day);
@@ -144,8 +161,8 @@ public final class Store {
     public static synchronized void ensureDefaults(Context c) {
         if(prefs(c).contains(SCHEDULES)) return;
         List<Schedule> defaults=new ArrayList<>();
-        defaults.add(new Schedule("med-morning","아침 식후",Schedule.MEDICATION,8,0,true));
-        defaults.add(new Schedule("med-evening","저녁 식후",Schedule.MEDICATION,19,0,true));
+        defaults.add(new Schedule("med-morning","아침 식후",Schedule.MEDICATION,8,0,false));
+        defaults.add(new Schedule("med-evening","저녁 식후",Schedule.MEDICATION,19,0,false));
         defaults.add(new Schedule("mood-noon","오늘의 기분",Schedule.MOOD,12,0,true));
         defaults.add(new Schedule("sleep-morning","수면 기록",Schedule.SLEEP,9,0,false));
         defaults.add(new Schedule("walk-evening","산책 · 햇빛 기록",Schedule.WALK,18,0,false));

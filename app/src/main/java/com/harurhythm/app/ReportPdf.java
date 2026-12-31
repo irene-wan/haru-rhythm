@@ -22,7 +22,7 @@ final class ReportPdf {
         String id=UUID.randomUUID().toString();File target=new File(dir,id+".pdf"),stage=new File(dir,id+".part");
         PdfDocument d=new PdfDocument();
         try{
-            ReportPdf out=new ReportPdf(d,data);
+            ReportPdf out=new ReportPdf(d,data.forExport(notes));
             try{out.write(notes);}finally{if(out.page!=null)out.finish();}
             try(OutputStream stream=new BufferedOutputStream(new FileOutputStream(stage))){d.writeTo(stream);}
             if(!stage.renameTo(target))throw new IOException("보고서를 저장하지 못했습니다.");
@@ -31,10 +31,10 @@ final class ReportPdf {
     }
     void style(int color,float size,boolean bold){
         p.setStyle(Paint.Style.FILL);p.setColor(color);p.setTextAlign(Paint.Align.LEFT);p.setTextSize(size);
-        p.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        p.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));p.setTextLocale(Locale.KOREAN);
     }
     void start(String s){if(page!=null)finish();section=s;page=doc.startPage(new PdfDocument.PageInfo.Builder(W,H,++index).create());c=page.getCanvas();c.drawColor(0xffffffff);
-        style(GREEN,12,true);c.drawText("하루리듬  |  진료 참고용 자기기록",L,37,p);
+        style(GREEN,12,true);c.drawText("하루리듬  /  진료 참고용 자기기록",L,37,p);
         style(MUTED,10,false);p.setTextAlign(Paint.Align.RIGHT);c.drawText(section,R,37,p);p.setTextAlign(Paint.Align.LEFT);
         p.setColor(0xffbbcbbd);p.setStrokeWidth(1);c.drawLine(L,48,R,48,p);y=TOP;
     }
@@ -54,8 +54,8 @@ final class ReportPdf {
         }
     }
     void write(boolean notes){
-        start("기간 요약");line("진료용 생활 기록 요약",23,true,DARK);
-        line(ReportData.period(data.start,data.end),13,false,MUTED);
+        start("기간 요약");line("생활 리듬 · 진료 요약",23,true,DARK);
+        line(ReportData.period(data.start,data.end)+"  ·  생성 "+java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm (z)",Locale.KOREAN)),12,false,MUTED);
         line("선택 "+data.dayCount+"일 중 기록 "+data.rows.size()+"일  ·  기록 없음 "+(data.dayCount-data.rows.size())+"일",12,true,GREEN);
         line("평균은 해당 항목을 기록한 날만 반영합니다. 빈 값은 0점이나 미복용이 아닙니다.",10,false,MUTED); y+=2;
         line("기분: 1 아주 가라앉음 · 3 평소 · 5 아주 들뜸. 에너지와 흥미·즐거움은 1 낮음~5 높음.",10,false,MUTED);
@@ -63,13 +63,14 @@ final class ReportPdf {
             String k=ReportData.SCORE_KEYS[i];line(ReportData.SCORE_NAMES[i]+" 평균 "+data.mean(k,"점")+"  ("+data.count(k)+"일 기록, 1~5점 자기평가)",10,false,DARK);
         }
         line("수면 평균 "+data.mean("sleepMinutes","분")+" ("+data.count("sleepMinutes")+"일)   ·   산책 평균 "+data.mean("walkMinutes","분")+" ("+data.count("walkMinutes")+"일)   ·   햇빛 노출 평균 "+data.mean("sunlightMinutes","분")+" ("+data.count("sunlightMinutes")+"일)",10,false,DARK);
-        line("복약 기록: 복용 "+data.taken+"건, 미복용 기록 "+data.skipped+"건. 기록하지 않은 복약 여부는 알 수 없습니다.",10,false,DARK);
-        line("메모 "+(notes?"포함":"제외")+"  ·  취침/기상 및 복약 시각은 사용자가 기록한 현지 시각입니다.",10,false,MUTED); y+=8;
-        for(int m=0;m<3;m++){int height=106;room(height+50);
+        line("복약: 복용 "+data.taken+"건 · 미복용 기록 "+data.skipped+"건 · 복약 기록이 있는 날 "+data.medicationDays+"/"+data.dayCount+"일",10,false,DARK);
+        line("기록하지 않은 날의 복용 여부는 알 수 없습니다. 계획된 약 횟수 또는 복약 이행률이 아닙니다.",10,false,MUTED);
+        line("개인 메모 "+(notes?"포함":"제외")+"  ·  시각은 기기 현지 시각이며 복용 시각은 시간 단위입니다.",10,false,MUTED); y+=8;
+        for(int m=0;m<3;m++){int height=96;room(height+44);
             line(ReportChart.HEADINGS[m],13,true,DARK);
             float x=L;
             for(int i=0;i<ReportChart.NAMES[m].length;i++){
-                String t=ReportChart.NAMES[m][i];style(ReportChart.INK[i],9,true);c.drawText(t,x,y,p);x+=p.measureText(t)+24;
+                String t=(i==0?"●  ":i==1?"■  ":"▲  ")+ReportChart.NAMES[m][i];style(ReportChart.INK[i],9,true);c.drawText(t,x,y,p);x+=p.measureText(t)+24;
             }
             y+=7;c.save();c.translate(L,y);ReportChart.render(c,p,data,m,R-L,height);c.restore();y+=height+8;
         }
@@ -81,7 +82,7 @@ final class ReportPdf {
         for(Map.Entry<LocalDate,JSONObject> entry:data.rows.entrySet()){
             LocalDate date=entry.getKey();
             if(cursor.isBefore(date))gap(cursor,date.minusDays(1));
-            room(68);style(0xffd6dfd7,10,false);c.drawLine(L,y-8,R,y-8,p); y+=7;
+            room(96);style(0xffd6dfd7,10,false);c.drawLine(L,y-8,R,y-8,p); y+=7;
             line(date.toString().replace('-','.'),13,true,GREEN);
             for(String s:ReportData.dayLines(entry.getValue(),notes))line(s,10,false,DARK); y+=12;
             cursor=date.plusDays(1);

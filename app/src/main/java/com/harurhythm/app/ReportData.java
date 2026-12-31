@@ -14,7 +14,7 @@ final class ReportData {
     final LocalDate start,end;
     final long dayCount;
     final NavigableMap<LocalDate,JSONObject> rows=new TreeMap<>();
-    int taken, skipped;
+    int taken, skipped, medicationDays, noteDays, measuredDays;
     ReportData(LocalDate from, LocalDate to, List<JSONObject> source) {
         if (from==null||to==null||from.isAfter(to)) throw new IllegalArgumentException("날짜 범위를 확인해 주세요.");
         start=from; end=to; dayCount=ChronoUnit.DAYS.between(start,end)+1;
@@ -26,25 +26,52 @@ final class ReportData {
             } catch (RuntimeException ignored) { }
         }
         for (JSONObject row: rows.values()) {
+            if(!note(row).isEmpty())noteDays++;
+            if(hasMeasurements(row))measuredDays++;
             JSONArray meds=row.optJSONArray("meds"); if(meds==null)continue;
+            boolean recorded=false;
             for(int i=0;i<meds.length();i++) {JSONObject m=meds.optJSONObject(i); if(m==null)continue;
-                if("taken".equals(m.optString("status")))taken++;
-                else if("skipped".equals(m.optString("status")))skipped++;}
+                if("taken".equals(m.optString("status"))){taken++;recorded=true;}
+                else if("skipped".equals(m.optString("status"))){skipped++;recorded=true;}}
+            if(recorded)medicationDays++;
         }
     }
     static ReportData load(Context c, LocalDate start, LocalDate end) {
         return new ReportData(start,end,Store.getDays(c,start.toString(),end.toString()));
     }
-    static boolean hasContent(JSONObject row) {
+    static boolean hasContent(JSONObject row) { return hasMeasurements(row)||!note(row).isEmpty(); }
+    static boolean hasMeasurements(JSONObject row) {
         for(String k:new String[]{"mood","energy","pleasure","sleepMinutes","bedHour","wakeHour","walkMinutes","sunlightMinutes"})
             if(number(row,k)!=null)return true;
-        JSONArray m=row.optJSONArray("meds"); return (m!=null&&m.length()>0)||!note(row).isEmpty();
+        JSONArray m=row.optJSONArray("meds");
+        if(m!=null)for(int i=0;i<m.length();i++){
+            JSONObject item=m.optJSONObject(i);if(item==null)continue;
+            String status=item.optString("status","");
+            if("taken".equals(status)||"skipped".equals(status))return true;
+        }
+        return false;
+    }
+    /** A separate export snapshot: an excluded note must not reveal even a note-only date. */
+    ReportData forExport(boolean includeNotes) {
+        if(includeNotes || noteDays==0)return this;
+        List<JSONObject> safe=new ArrayList<>();
+        for(JSONObject row:rows.values()){
+            if(!hasMeasurements(row))continue;
+            JSONObject item=new JSONObject();
+            for(Iterator<String> it=row.keys();it.hasNext();){
+                String k=it.next();if(!k.equals("note")){
+                    try{item.put(k,row.opt(k));}catch(org.json.JSONException ex){throw new IllegalStateException("기록을 준비하지 못했어요.",ex);}
+                }
+            }
+            safe.add(item);
+        }
+        return new ReportData(start,end,safe);
     }
     static String note(JSONObject row) {return row==null||row.isNull("note")?"":row.optString("note","").trim();}
     static Integer number(JSONObject row,String key) {
         if(row==null||row.isNull(key)||!(row.opt(key) instanceof Number))return null;
-        int n=row.optInt(key,-1);
-        if(n<0)return null;
+        Number val=(Number)row.opt(key);int n=val.intValue();
+        if(val.doubleValue()!=n||n<0||(key.endsWith("Minutes")&&n>1440))return null;
         if(Arrays.asList(SCORE_KEYS).contains(key)&&(n<1||n>5))return null;
         if((key.endsWith("Hour")&&n>23)||(key.endsWith("Minute")&&n>59))return null;
         return n;

@@ -36,6 +36,8 @@ public final class HomeWindowRenderTest {
             try{
                 write(day.get(),dir,"home-day.png");
                 frames(day.get(),dir);
+                TextView diary=find(day.get().getWindow().getDecorView(),"하루 기록");assertNotNull(diary);diary.performClick();
+                write(day.get(),dir,"day-diary.png");
                 TextView nav=find(day.get().getWindow().getDecorView(),"알림 설정");assertNotNull(nav);nav.performClick();
                 write(day.get(),dir,"home-settings.png");
             }finally{day.pause().stop().destroy();}
@@ -54,37 +56,37 @@ public final class HomeWindowRenderTest {
             TextView hit=find(g.getChildAt(i),label);if(hit!=null)return hit;}}
         return null;
     }
-    private static HomeForestView scene(View v){
-        if(v instanceof HomeForestView)return (HomeForestView)v;
+    private static VillageSceneView scene(View v){
+        if(v instanceof VillageSceneView)return (VillageSceneView)v;
         if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){
-            HomeForestView hit=scene(g.getChildAt(i));if(hit!=null)return hit;}}
+            VillageSceneView hit=scene(g.getChildAt(i));if(hit!=null)return hit;}}
         return null;
     }
     private static void frames(MainActivity a,File dir) throws Exception {
-        HomeForestView view=scene(a.findViewById(android.R.id.content));assertNotNull(view);
+        VillageSceneView view=scene(a.findViewById(android.R.id.content));assertNotNull(view);
         File out=new File(dir,"scene-frames");assertTrue(out.isDirectory()||out.mkdirs());
         int w=view.getWidth(),h=view.getHeight();assertTrue(w>0&&h>0);
         Bitmap bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         int[] initial=new int[w*h],other=new int[w*h];
         try{
             Canvas canvas=new Canvas(bmp);
-            for(int i=0;i<36;i++){
-                float t=i/12f,wave=(i>15&&i<25)?(i-15)/10f:0;
-                view.renderFrame(canvas,t,wave,false);
+            for(int i=0;i<=20;i+=5){
+                float t=i/12f;
+                view.renderFrame(canvas,t,false);
                 if(i==0)bmp.getPixels(initial,0,w,0,0,w,h);
                 if(i==20){
                     bmp.getPixels(other,0,w,0,0,w,h);
                     int different=0;
-                    for(int y=h*40/100;y<h*75/100;y++)
-                        for(int x=w*49/100;x<w*75/100;x++)if(initial[y*w+x]!=other[y*w+x])different++;
-                    assertTrue("Character changes between writing and greeting",different>60);
+                    for(int y=h/8;y<h*7/8;y++)
+                        for(int x=w/8;x<w*7/8;x++)if(initial[y*w+x]!=other[y*w+x])different++;
+                    assertTrue("Village details move between distinct times",different>60);
                 }
                 try(FileOutputStream stream=new FileOutputStream(new File(out,String.format(java.util.Locale.ROOT,"frame-%03d.png",i)))){
                     assertTrue(bmp.compress(Bitmap.CompressFormat.PNG,100,stream));
                 }
             }
-            view.renderFrame(canvas,0,0,true);bmp.getPixels(initial,0,w,0,0,w,h);
-            view.renderFrame(canvas,3,.6f,true);bmp.getPixels(other,0,w,0,0,w,h);
+            view.renderFrame(canvas,0,true);bmp.getPixels(initial,0,w,0,0,w,h);
+            view.renderFrame(canvas,3,true);bmp.getPixels(other,0,w,0,0,w,h);
             assertArrayEquals("Reduced motion is a fully still scene even after a greeting",initial,other);
         }finally{bmp.recycle();}
     }

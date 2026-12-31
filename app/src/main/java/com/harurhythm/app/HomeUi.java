@@ -80,6 +80,14 @@ final class HomeGlyph extends Drawable {
         Rect b=getBounds();g.save();g.translate(b.left,b.top);g.scale(b.width()/24f,b.height()/24f);
         Path q=new Path();
         switch(kind){
+            case "heart":
+                q.moveTo(12,20);q.cubicTo(10,18,3,13.8f,3,8.7f);q.cubicTo(3,3.7f,9,2.9f,12,7);q.cubicTo(15,2.9f,21,3.9f,21,8.7f);q.cubicTo(21,13.7f,14,18,12,20);g.drawPath(q,p);break;
+            case "flowerbed":
+                g.drawCircle(10.8f,7.5f,3.2f,p);g.drawCircle(15,8.8f,2,p);line(g,12,10.6f,12,15,15.8f,12.7f);line(g,4,16.2f,20,16.2f,18.4f,21,5.6f,21,4,16.2f);break;
+            case "lantern":
+                line(g,6,7,9,4.5f,15,4.5f,18,7,6,7);line(g,7.5f,8,9,16,15,16,16.5f,8);line(g,8,19,16,19);line(g,12,9.5f,12,14);g.drawArc(10,2,14,7,180,180,false,p);break;
+            case "bench":
+                g.drawRoundRect(4,5,20,10,1,1,p);line(g,6,11,6,15,18,15,18,11);line(g,4,15,20,15);line(g,7,16,6,20);line(g,17,16,18,20);break;
             case "cat":
                 q.moveTo(3.5f,12);q.lineTo(3.8f,4.3f);q.quadTo(4,3.5f,4.8f,4);q.lineTo(9,7);q.quadTo(12,6,15,7);q.lineTo(19.3f,4);q.quadTo(20.2f,3.5f,20.3f,4.5f);q.lineTo(20.5f,12);q.cubicTo(24,20,15,21.2f,12,21);q.cubicTo(6,21.2f,.6f,17.5f,3.5f,12);g.drawPath(q,p);dot(g,8,13,1);dot(g,16,13,1);line(g,11,15,12,16,13,15);break;
             case "home":

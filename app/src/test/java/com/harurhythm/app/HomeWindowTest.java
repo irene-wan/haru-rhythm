@@ -1,6 +1,8 @@
 package com.harurhythm.app;
 
 import android.app.Activity;
+import android.app.Dialog;
+import org.robolectric.shadows.ShadowDialog;
 import android.app.AlertDialog;
 import android.widget.EditText;
 import org.robolectric.shadows.ShadowAlertDialog;
@@ -40,11 +42,12 @@ public final class HomeWindowTest {
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
         String today=Store.today(), yesterday=LocalDate.parse(today).minusDays(1).toString();
         String empty=Store.getDay(c,today).toString();
-        assertTrue(find(a,"숲 책상에서 일기를 쓰는 페르시안 고양이 구름이, 인사하기",true).performClick());
-        find(a,"내 옆자리 비워 뒀어.",false);assertEquals(empty,Store.getDay(c,today).toString());
+        find(a,"하루숲 마을",false);
+        assertNull(match(a.getWindow().getDecorView(),"다음 날짜",true));
+        assertTrue(find(a,"하루 기록",false).performClick());assertEquals(empty,Store.getDay(c,today).toString());
         assertFalse(find(a,"다음 날짜",true).isEnabled());assertTrue(find(a,"이전 날짜",true).performClick());
         find(a,"오늘 날짜로 돌아가기",true);
-        assertTrue(find(a,"마음 기록하기",false).performClick());
+        assertTrue(find(a,"마음, 기분, 에너지, 흥미, 기록",true).performClick());
         Intent edit=Shadows.shadowOf(a).getNextStartedActivity();
         assertNotNull(edit);assertEquals(yesterday,edit.getStringExtra("date"));assertEquals(Schedule.MOOD,edit.getStringExtra("type"));
         assertEquals(empty,Store.getDay(c,today).toString());
@@ -55,9 +58,45 @@ public final class HomeWindowTest {
         Store.ensureDefaults(c);String d=Store.today();Store.updateDay(c,d,new JSONObject().put("sleepMinutes",330).put("wakeHour",7).put("mood",2).put("note","테스트 메모"));
         String saved=Store.getDay(c,d).toString();int n=Store.getSchedules(c).size();
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        assertTrue(find(a,"하루 기록",false).performClick());
         find(a,"5시간 30분   취침 미기록   기상 오전 7시",false);find(a,"기분 2/5   에너지 미기록   흥미 미기록",false);find(a,"테스트 메모",false);assertTrue(find(a,"알림 설정",false).performClick());
         find(a,"알림을 받을 시간",false);assertTrue(find(a,"하루 기록",false).performClick());
         assertEquals(saved,Store.getDay(c,d).toString());assertEquals(n,Store.getSchedules(c).size());
+    }
+    @Test public void villageMedicationChooserDoesNotRecordUntilUserChoosesTime(){
+        Context c=RuntimeEnvironment.getApplication();
+        MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        String before=Store.getDay(c,Store.today()).toString();
+        assertTrue(find(a,"복약 기록",false).performClick());
+        Dialog selection=ShadowDialog.getLatestDialog();assertNotNull(selection);assertTrue(selection.isShowing());
+        View choice=match(selection.getWindow().getDecorView(),"저녁 식후",false);assertNotNull(choice);
+        assertTrue(((View)choice.getParent().getParent()).performClick());assertFalse(selection.isShowing());
+        Intent sheet=Shadows.shadowOf(a).getNextStartedActivity();assertEquals("MEDICATION",sheet.getStringExtra("type"));
+        assertEquals("med-evening",sheet.getStringExtra("scheduleId"));assertEquals(Store.today(),sheet.getStringExtra("date"));
+        assertEquals(before,Store.getDay(c,Store.today()).toString());
+    }
+    @Test public void purchasePlacesDecorationAndDoesNotLowerTheVillageStage() throws Exception {
+        Context c=RuntimeEnvironment.getApplication();String date=Store.today();
+        Store.updateDay(c,date,new JSONObject().put("mood",1).put("sleepMinutes",480));
+        MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();String day=Store.getDay(c,date).toString();
+        assertTrue(find(a,"마을 꾸미기, 남은 잎사귀 2장",true).performClick());
+        Dialog shop=ShadowDialog.getLatestDialog();assertTrue(shop.isShowing());
+        View flower=match(shop.getWindow().getDecorView(),"꽃밭",false);assertNotNull(flower);
+        assertTrue(((View)flower.getParent().getParent()).performClick());assertFalse(shop.isShowing());
+        assertTrue(VillageProgress.snapshot(c).hasDecoration("flowerbed"));assertEquals(2,VillageProgress.snapshot(c).stage);
+        find(a,"마을 꾸미기, 남은 잎사귀 0장",true);assertEquals(day,Store.getDay(c,date).toString());
+    }
+    @Test public void processResumeRefreshesVillageReceiptOnceWithoutDuplicatingEdits() throws Exception {
+        Context c=RuntimeEnvironment.getApplication();
+        org.robolectric.android.controller.ActivityController<MainActivity> chain=Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity a=chain.get();String d=Store.today();chain.pause();
+        Store.updateDay(c,d,new JSONObject().put("mood",1).put("energy",3).put("pleasure",3));
+        chain.resume();find(a,"잎사귀 +1",false);
+        chain.pause();Store.updateDay(c,d,new JSONObject().put("mood",5));chain.resume();
+        assertNull(match(a.getWindow().getDecorView(),"잎사귀 +1",false));
+        assertTrue(find(a,"하루 기록",false).performClick());assertTrue(find(a,"이전 날짜",true).performClick());
+        assertTrue(find(a,"내 마을",false).performClick());assertTrue(find(a,"마음 기록",false).performClick());
+        assertEquals(d,Shadows.shadowOf(a).getNextStartedActivity().getStringExtra("date"));
     }
     @Test public void mealPresetAddsWithoutKeyboardAndRejectsDuplicateSample(){
         Context c=RuntimeEnvironment.getApplication();MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
@@ -84,7 +123,7 @@ public final class HomeWindowTest {
             ViewGroup content=a.findViewById(android.R.id.content);
             content.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
             content.layout(0,0,width,height);
-            for(String label:new String[]{"마음 기록하기","알림 설정","진료 보고서"}){
+            for(String label:new String[]{"복약 기록","마음 기록","알림 설정","진료 보고서","하루 기록","내 마을"}){
                 View v=find(a,label,false);int[] pos=new int[2],base=new int[2];v.getLocationInWindow(pos);content.getLocationInWindow(base);
                 assertTrue(label+" touch height",v.getHeight()>=Math.round(48*density)-1);
                 int x=pos[0]-base[0];assertTrue(label+" horizontal overflow",x>=0&&x+v.getWidth()<=width+1);

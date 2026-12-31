@@ -25,13 +25,10 @@ public class MainActivity extends Activity {
     private LinearLayout root, body;
     private ScrollView scroll;
     private String date;
-    private boolean settings, followToday;
+    private boolean village, settings, followToday;
     private static final int NOTIFICATIONS=701;
-    private int yHome,ySettings,greetingIndex;
+    private int yHome,ySettings,seenEarned=-1;
     private boolean accessOpen,privacyOpen,exactWhenArmed;
-    private static final String[] GREETINGS={"오늘 마음은 어땠어?", "지금 기분은 어때?", "오늘 하루 어땠어?", "잠깐, 이야기해 줄래?"};
-    private static final String[] HELLOS={"내 옆자리 비워 뒀어.", "이 자리는 언제든 네 거야.", "잠깐 쉬었다 갈래?"};
-
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);u=new HomeUi(this);
         if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
@@ -40,7 +37,7 @@ public class MainActivity extends Activity {
         settings=state!=null&&state.getBoolean("settings");followToday=state==null||state.getBoolean("follow",true);
         yHome=state==null?0:state.getInt("yh");ySettings=state==null?0:state.getInt("ys");
         accessOpen=state!=null&&state.getBoolean("access");privacyOpen=state!=null&&state.getBoolean("privacy");
-        greetingIndex=state==null?0:state.getInt("greet");
+        village=state==null||state.getBoolean("village",!settings);seenEarned=state==null?-1:state.getInt("villageLeaves",-1);
         Store.ensureDefaults(this);
         exactWhenArmed=ReminderScheduler.hasExactAccess(this);
         ReminderScheduler.rescheduleAll(this);
@@ -49,12 +46,13 @@ public class MainActivity extends Activity {
         // Returning from Samsung's exact alarm settings can change alarm mode without restarting us.
         boolean exact=ReminderScheduler.hasExactAccess(this);
         if(exact!=exactWhenArmed){exactWhenArmed=exact;ReminderScheduler.rescheduleAll(this);}
-        if(!date.equals(now)&&(followToday||date.compareTo(now)>0)){date=now;greetingIndex=0;yHome=0;}draw();}
+        if(!date.equals(now)&&(followToday||date.compareTo(now)>0)){date=now;yHome=0;}draw();}
     @Override protected void onPause(){rememberScroll();super.onPause();}
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);rememberScroll();b.putString("date",date);b.putBoolean("settings",settings);b.putBoolean("follow",followToday);b.putInt("yh",yHome);b.putInt("ys",ySettings);b.putBoolean("access",accessOpen);b.putBoolean("privacy",privacyOpen);b.putInt("greet",greetingIndex);}
-    @Override public void onBackPressed(){if(settings){showPage(false);}else super.onBackPressed();}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);rememberScroll();b.putString("date",date);b.putBoolean("settings",settings);b.putBoolean("follow",followToday);b.putInt("yh",yHome);b.putInt("ys",ySettings);b.putBoolean("access",accessOpen);b.putBoolean("privacy",privacyOpen);b.putBoolean("village",village);b.putInt("villageLeaves",seenEarned);}
+    @Override public void onBackPressed(){if(!village){showVillage();}else super.onBackPressed();}
     private void rememberScroll(){if(scroll!=null){if(settings)ySettings=scroll.getScrollY();else yHome=scroll.getScrollY();}}
-    private void showPage(boolean goSettings){rememberScroll();settings=goSettings;draw();}
+    private void showPage(boolean goSettings){rememberScroll();village=false;settings=goSettings;draw();}
+    private void showVillage(){rememberScroll();village=true;settings=false;draw();}
     private void redraw(){rememberScroll();draw();}
     @SuppressWarnings("deprecation") private void draw(){
         root=u.col();root.setBackgroundColor(HomeUi.PAPER);if(Build.VERSION.SDK_INT>=29)root.setForceDarkAllowed(false);setContentView(root);
@@ -63,9 +61,11 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});
         root.requestApplyInsets();
+        scroll=null;body=null;
+        if(village){renderVillage();}else{
         LinearLayout head=u.row();u.pad(head,18,3);head.setMinimumHeight(u.dp(54));
-        View mark=u.icon("cat",HomeUi.LEAF,25);head.addView(mark,new LinearLayout.LayoutParams(u.dp(25),u.dp(25)));
-        u.space(head,7);TextView brand=u.title("하루리듬",20);u.weight(head,brand);
+        View mark=u.icon(settings?"bell":"note",HomeUi.LEAF,25);head.addView(mark,new LinearLayout.LayoutParams(u.dp(25),u.dp(25)));
+        u.space(head,7);TextView brand=u.title(settings?"알림 설정":"하루 일기장",20);u.weight(head,brand);
         if(!settings){
             LocalDate shown=LocalDate.parse(date);TextView cal=u.button(shown.format(DateTimeFormatter.ofPattern("M.d E",Locale.KOREAN)),HomeUi.PAPER,HomeUi.INK,this::pickDate);
             u.startIcon(cal,"calendar",HomeUi.LEAF,18,7);u.pad(cal,8,3);cal.setContentDescription(date+" 날짜 선택");head.addView(cal);
@@ -77,9 +77,137 @@ public class MainActivity extends Activity {
         if(settings)renderSettings();else renderDay();
         u.space(body,20);final ScrollView target=scroll;int pos=settings?ySettings:yHome;
         target.post(()->target.scrollTo(0,pos));
+        }
         u.divider(root);LinearLayout nav=u.row();u.pad(nav,7,2);nav.setBackgroundColor(HomeUi.CARD);
-        addNav(nav,"하루 기록","home",!settings,()->showPage(false));addNav(nav,"알림 설정","bell",settings,()->showPage(true));addNav(nav,"진료 보고서","report",false,this::openReport);
+        addNav(nav,"내 마을","home",village,this::showVillage);addNav(nav,"하루 기록","note",!village&&!settings,()->showPage(false));addNav(nav,"알림 설정","bell",settings,()->showPage(true));addNav(nav,"진료 보고서","report",false,this::openReport);
         root.addView(nav);
+    }
+    /* The launcher is a playable map, not an illustration inside the diary's scroll view. */
+    private static final int FOREST_INK=0xff343f32, LINEN=0xfffff2cf, TEAL_INK=0xff304d45;
+    private static final String[] CHAPTER={"찻집 터","들꽃밭","우편 오두막","나무다리","유리 온실","연못 독서터","마을 장터"};
+
+    private void renderVillage(){
+        VillageProgress.Snapshot state=VillageProgress.snapshot(this);
+        FrameLayout map=new FrameLayout(this);
+        root.addView(map,new LinearLayout.LayoutParams(-1,0,1));
+        VillageSceneView scene=new VillageSceneView(this);scene.setProgress(state);
+        map.addView(scene,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout top=u.row();top.setGravity(Gravity.TOP);top.setClipToPadding(false);u.pad(top,12,10);
+        map.addView(top,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        LinearLayout plaque=u.col();plaque.setGravity(Gravity.CENTER_VERTICAL);u.pad(plaque,15,6);
+        TextView name=u.title("하루숲 마을",21);name.setTextColor(FOREST_INK);plaque.addView(name);
+        TextView chapter=u.text("Lv. "+state.stage+"   "+CHAPTER[state.stage-1],12,0xff514936,true);plaque.addView(chapter);
+        plaque.setMinimumHeight(u.dp(51));u.click(plaque,LINEN,10,()->showAlmanac());
+        wood(plaque,0);plaque.setContentDescription("하루숲 마을, "+state.stage+"단계, 마을 성장 안내");
+        top.addView(plaque,new LinearLayout.LayoutParams(-2,-2));
+        top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        LinearLayout pouch=u.row();u.pad(pouch,10,5);
+        pouch.addView(u.icon("leaf",0xff436345,20),new LinearLayout.LayoutParams(u.dp(22),u.dp(22)));u.space(pouch,5);
+        LinearLayout pouchCopy=u.col();pouchCopy.setGravity(Gravity.CENTER);
+        pouchCopy.addView(u.text(String.valueOf(state.available),17,FOREST_INK,true));
+        pouchCopy.addView(u.text("꾸미기",12,0xff49553d,true));pouch.addView(pouchCopy);
+        pouch.setMinimumHeight(u.dp(50));u.click(pouch,LINEN,10,this::showDecorations);wood(pouch,1);
+        pouch.setContentDescription("마을 꾸미기, 남은 잎사귀 "+state.available+"장");top.addView(pouch);
+
+        // Both paths ask before writing, including when a single medication schedule exists.
+        LinearLayout rail=u.col();u.pad(rail,14,12);
+        map.addView(rail,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+        LinearLayout actions=u.row();
+        TextView medication=fieldAction("복약 기록","pill",false,this::chooseMedication);
+        TextView mood=fieldAction("마음 기록","heart",true,()->quick("MOOD","manual_mood","마음 체크인",12));
+        u.weight(actions,medication);u.space(actions,8);u.weight(actions,mood);
+        if(seenEarned>=0&&state.earned>seenEarned){
+            TextView receipt=u.text("잎사귀 +"+(state.earned-seenEarned),14,FOREST_INK,true);
+            receipt.setGravity(Gravity.CENTER);u.pad(receipt,12,5);receipt.setBackground(u.bg(LINEN,20,false));
+            receipt.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-2,-2);cap.gravity=Gravity.CENTER_HORIZONTAL;cap.bottomMargin=u.dp(6);rail.addView(receipt,cap);
+            int timeout=4200;
+            if(Build.VERSION.SDK_INT>=29){
+                android.view.accessibility.AccessibilityManager accessibility=getSystemService(android.view.accessibility.AccessibilityManager.class);
+                if(accessibility!=null)timeout=accessibility.getRecommendedTimeoutMillis(timeout,android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT);
+            }
+            receipt.postDelayed(()->receipt.setVisibility(View.GONE),timeout);
+        }
+        seenEarned=state.earned;rail.addView(actions);
+    }
+    private TextView fieldAction(String label,String icon,boolean dark,Runnable action){
+        int ink=dark?0xfffff5df:TEAL_INK;
+        TextView t=u.button(label,LINEN,ink,action);
+        HaruTypography.apply(t,21);t.setGravity(Gravity.CENTER);t.setMinHeight(u.dp(56));u.pad(t,13,7);
+        u.startIcon(t,icon,ink,21,3);wood(t,dark?3:2);return t;
+    }
+    private void wood(View target,int style){
+        target.setBackground(new RippleDrawable(ColorStateList.valueOf(style==3?0x33ffffff:0x253a5143),
+                new VillageSign(style,getResources().getDisplayMetrics().density),null));
+    }
+    /* Reusable scrollable, bottom-aligned stationery. Large fonts can scroll the sheet instead of
+       losing its buttons. No dismiss sound, nudge, keyboard, opaque full-screen interstitial. */
+    private final class FieldSheet {
+        final Dialog dialog=new Dialog(MainActivity.this);
+        final LinearLayout list=u.col();
+        FieldSheet(String title,String subtitle){
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            LinearLayout page=u.col();page.setPadding(u.dp(19),u.dp(12),u.dp(19),u.dp(14));
+            page.setBackground(u.bg(0xfffffae9,18,false));
+            LinearLayout heading=u.row();TextView titleView=u.title(title,23);u.heading(titleView);u.weight(heading,titleView);
+            TextView close=u.button("닫기",0xfffffae9,TEAL_INK,dialog::dismiss);u.pad(close,6,4);close.setMinWidth(u.dp(48));close.setTextSize(14);heading.addView(close);
+            page.addView(heading);TextView intro=u.text(subtitle,14,HomeUi.QUIET,false);page.addView(intro);u.space(page,9);page.addView(list);
+            ScrollView scrollSheet=new ScrollView(MainActivity.this);scrollSheet.setBackgroundColor(Color.TRANSPARENT);scrollSheet.setVerticalScrollBarEnabled(false);
+            scrollSheet.addView(page);dialog.setContentView(scrollSheet);dialog.setCanceledOnTouchOutside(true);
+        }
+        void row(String glyph,String label,String details,String right,boolean enabled,Runnable click){
+            u.divider(list);LinearLayout row=u.row();u.pad(row,4,8);row.setMinimumHeight(u.dp(60));
+            int ink=enabled?TEAL_INK:0xff58614d;
+            FrameLayout patch=new FrameLayout(MainActivity.this);patch.setBackground(u.bg(0xffe4ead2,12,false));
+            patch.addView(u.icon(glyph,ink,22),new FrameLayout.LayoutParams(u.dp(22),u.dp(22),Gravity.CENTER));
+            row.addView(patch,new LinearLayout.LayoutParams(u.dp(36),u.dp(36)));u.space(row,10);
+            LinearLayout labels=u.col();labels.addView(u.text(label,16,FOREST_INK,true));
+            if(!details.isEmpty())labels.addView(u.text(details,13,HomeUi.QUIET,false));u.weight(row,labels);
+            if(!right.isEmpty()){u.space(row,5);row.addView(u.text(right,14,ink,true));}
+            if(enabled){u.click(row,0xfffffae9,5,click);row.setContentDescription(label+", "+details+", "+right);}
+            else{row.setFocusable(true);row.setContentDescription(label+", "+details+", "+right);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);}
+            list.addView(row);
+        }
+        void open(){
+            Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);
+                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND|WindowManager.LayoutParams.FLAG_SECURE);
+                WindowManager.LayoutParams lp=w.getAttributes();lp.dimAmount=.34f;lp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;w.setAttributes(lp);}
+            dialog.show();if(w!=null)w.setLayout(Math.min(u.dp(470),getResources().getDisplayMetrics().widthPixels),-2);
+        }
+    }
+    private void showAlmanac(){
+        VillageProgress.Snapshot state=VillageProgress.snapshot(this);
+        FieldSheet sheet=new FieldSheet("하루숲 마을 수첩","Lv. "+state.stage+" · "+CHAPTER[state.stage-1]);
+        sheet.row("leaf","지금까지 모은 잎사귀",state.earned+"장 중 "+state.available+"장을 꾸미기에 쓸 수 있어요.","",false,()->{});
+        sheet.row("home","자라는 마을",state.nextThreshold<0?"마을의 모든 풍경이 열렸어요.":"잎사귀를 총 "+state.nextThreshold+"장 모으면 "+CHAPTER[state.stage]+" 풍경이 생겨요.","",false,()->{});
+        TextView note=u.text("복약·마음·수면·산책을 기록하면 하루에 종류별로 한 장씩 남아요. 점수나 복용 여부는 상관없고, 쉬는 날에도 마을은 그대로예요.",14,HomeUi.QUIET,false);
+        u.space(sheet.list,10);sheet.list.addView(note);sheet.open();
+    }
+    private void showDecorations(){
+        VillageProgress.Snapshot state=VillageProgress.snapshot(this);
+        FieldSheet sheet=new FieldSheet("마을 꾸미기","내 잎사귀 "+state.available+"장  ·  한 번 놓은 장식은 계속 남아요.");
+        for(VillageProgress.Decoration item:VillageProgress.decorations()){
+            boolean owned=state.hasDecoration(item.id),can=!owned&&state.available>=item.cost;
+            String description="flowerbed".equals(item.id)?"꽃이 모여 피는 작은 자리":"lantern".equals(item.id)?"길가에 켜지는 따뜻한 빛":"쉬었다 가는 나무 의자";
+            sheet.row(item.id,item.name,description,owned?"놓았어요":can?item.cost+"장 · 놓기":item.cost+"장 필요",can,()->{
+                if(VillageProgress.buy(this,item.id)){sheet.dialog.dismiss();draw();
+                    Toast.makeText(this,item.name+" 장식을 마을에 놓았어요.",Toast.LENGTH_SHORT).show();}
+                else{sheet.dialog.dismiss();showDecorations();}
+            });
+        }
+        sheet.open();
+    }
+    private void chooseMedication(){
+        List<Schedule> meds=new ArrayList<>();for(Schedule s:Store.getSchedules(this))if(Schedule.MEDICATION.equals(s.type))meds.add(s);
+        if(meds.size()==1){Schedule only=meds.get(0);quick("MEDICATION",only.id,only.label,only.hour);return;}
+        FieldSheet sheet=new FieldSheet("어떤 복약 기록인가요?",meds.isEmpty()?"나에게 맞는 복약 항목을 먼저 만들어 주세요.":"기록할 항목을 고르면 시간 선택창이 열려요.");
+        if(meds.isEmpty())sheet.row("plus","복약 항목 만들기","","추가",true,()->{sheet.dialog.dismiss();showPage(true);editSchedule(null);});
+        else{Map<String,JSONObject> logs=new HashMap<>();JSONArray entries=Store.getDay(this,Store.today()).optJSONArray("meds");
+            if(entries!=null)for(int i=0;i<entries.length();i++){JSONObject o=entries.optJSONObject(i);if(o!=null)logs.put(o.optString("scheduleId"),o);}
+            for(Schedule med:meds){JSONObject recorded=logs.get(med.id);
+                sheet.row("pill",med.label,recorded!=null?medSummary(recorded):"예정 "+clock(med.hour,med.minute),recorded!=null?"수정":"선택",true,()->{sheet.dialog.dismiss();quick("MEDICATION",med.id,med.label,med.hour);});}
+        }
+        sheet.open();
     }
     private void addNav(LinearLayout nav,String title,String glyph,boolean active,Runnable action){
         int tone=active?HomeUi.LEAF:HomeUi.QUIET;
@@ -92,36 +220,9 @@ public class MainActivity extends Activity {
         u.space(body,17);TextView t=u.title(s,20);u.heading(t);body.addView(t);u.space(body,7);
     }
     private void info(LinearLayout box,String s){box.addView(u.text(s,14,HomeUi.QUIET,false));}
-    private int dateIndex(){return Math.floorMod((int)LocalDate.parse(date).toEpochDay(),GREETINGS.length);}
     private void renderDay(){
         final boolean today=date.equals(Store.today());final JSONObject day=Store.getDay(this,date);
         final boolean checked=day.has("mood")||day.has("energy")||day.has("pleasure");
-        // One continuous panorama, edge to edge, with the actual field journal resting on its sill.
-        final FrameLayout window=new FrameLayout(this);final HomeForestView painting=new HomeForestView(this);
-        window.addView(painting,new FrameLayout.LayoutParams(-1,-2));
-        TextView plate=u.title("구름이에게 인사",16);plate.setTextColor(0xff4d4f38);u.pad(plate,11,4);
-        plate.setBackground(new Stationery(0,u.dp(1)));plate.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams stamp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.LEFT);
-        stamp.leftMargin=u.dp(17);stamp.bottomMargin=u.dp(11);window.addView(plate,stamp);
-        String normal=checked?(today?"오늘 이야기는 여기에 있어.":"그날 이야기는 여기에 있어."):(today?GREETINGS[dateIndex()]:"그날 마음은 어땠어?");
-        LinearLayout speech=u.col();speech.setBackground(new Stationery(1,u.dp(1)));
-        speech.setPadding(u.dp(19),u.dp(12),u.dp(16),u.dp(13));
-        TextView line=u.title(greetingIndex>0?HELLOS[(greetingIndex-1)%HELLOS.length]:normal,23);u.heading(line);speech.addView(line);
-        TextView small=u.text(checked?
-                ("기분 "+scoreText(day,"mood")+"   에너지 "+scoreText(day,"energy")+"   흥미 "+scoreText(day,"pleasure")):
-                "기분, 에너지, 흥미를 세 번 눌러 남겨요.",14,HomeUi.QUIET,false);
-        u.space(speech,1);speech.addView(small);u.space(speech,9);
-        String cta=checked?"마음 기록 수정":"마음 기록하기";
-        TextView record=u.button(cta,HomeUi.LEAF,Color.WHITE,()->quick("MOOD","manual_mood","마음 체크인",12));
-        record.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(record,14,5);u.startIcon(record,"note",0xfff1f1d8,19,9);
-        record.setBackground(new RippleDrawable(ColorStateList.valueOf(0x38ffffff),new Stationery(3,u.dp(1)),null));
-        speech.addView(record,new LinearLayout.LayoutParams(-1,-2));
-        window.setContentDescription("숲 책상에서 일기를 쓰는 페르시안 고양이 구름이, 인사하기");
-        u.click(window,HomeUi.PAPER,0,()->{greetingIndex=greetingIndex%HELLOS.length+1;
-            line.setText(HELLOS[greetingIndex-1]);painting.greet();window.announceForAccessibility(line.getText());});
-        LinearLayout.LayoutParams full=new LinearLayout.LayoutParams(-1,-2);full.leftMargin=-u.dp(18);full.rightMargin=-u.dp(18);
-        body.addView(window,full);LinearLayout.LayoutParams page=new LinearLayout.LayoutParams(-1,-2);
-        page.topMargin=-u.dp(4);body.addView(speech,page);
         // On first launch the notification-first path is discoverable; dismissal has no cost.
         if(today&&!notificationsAllowed()&&!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("invite_hidden",false)){
             LinearLayout invite=u.row();u.space(body,4);
@@ -136,6 +237,7 @@ public class MainActivity extends Activity {
         journal.addView(dayArrow(false,!today),new LinearLayout.LayoutParams(u.dp(48),u.dp(48)));body.addView(journal);
         if(!today){info(body,"복약 항목은 현재 알림 목록이에요. 기억나는 것만 남겨요.");u.space(body,6);}
         journalRule();
+        recordRow("heart","마음",checked?("기분 "+scoreText(day,"mood")+"   에너지 "+scoreText(day,"energy")+"   흥미 "+scoreText(day,"pleasure")):"기분, 에너지, 흥미",checked?"수정":"기록",()->quick("MOOD","manual_mood","마음 체크인",12));
         JSONArray entries=day.optJSONArray("meds");Map<String,JSONObject> meds=new LinkedHashMap<>();
         if(entries!=null)for(int i=0;i<entries.length();i++){JSONObject o=entries.optJSONObject(i);if(o!=null)meds.put(o.optString("scheduleId"),o);}
         List<Schedule> schedules=Store.getSchedules(this);int medCount=0;
@@ -191,14 +293,13 @@ public class MainActivity extends Activity {
         if(dialog.getWindow()!=null)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
     }
-    private void move(int days){LocalDate d=LocalDate.parse(date).plusDays(days);if(d.isAfter(LocalDate.now()))return;rememberScroll();date=d.toString();followToday=date.equals(Store.today());greetingIndex=0;draw();}
-    private void setDate(LocalDate d){date=d.toString();followToday=date.equals(Store.today());greetingIndex=0;yHome=0;draw();}
+    private void move(int days){LocalDate d=LocalDate.parse(date).plusDays(days);if(d.isAfter(LocalDate.now()))return;rememberScroll();date=d.toString();followToday=date.equals(Store.today());draw();}
+    private void setDate(LocalDate d){date=d.toString();followToday=date.equals(Store.today());yHome=0;draw();}
     private void pickDate(){LocalDate d=LocalDate.parse(date);DatePickerDialog picker=new DatePickerDialog(this,(v,y,m,dd)->setDate(LocalDate.of(y,m+1,dd)),d.getYear(),d.getMonthValue()-1,d.getDayOfMonth());picker.getDatePicker().setMaxDate(System.currentTimeMillis());picker.show();}
     private void quick(String type,String id,String label,int hour){
-        if(Schedule.MOOD.equals(type))greetingIndex=0;
-        Intent i=new Intent(this,QuickLogActivity.class);i.putExtra("type",type);i.putExtra("date",date);i.putExtra("scheduleId",id);i.putExtra("label",label);i.putExtra("hour",hour);startActivity(i);
+        Intent i=new Intent(this,QuickLogActivity.class);i.putExtra("type",type);i.putExtra("date",village?Store.today():date);i.putExtra("scheduleId",id);i.putExtra("label",label);i.putExtra("hour",hour);startActivity(i);
     }
-    private void openReport(){startActivity(new Intent(this,ReportActivity.class).putExtra("endDate",date));}
+    private void openReport(){startActivity(new Intent(this,ReportActivity.class).putExtra("endDate",village?Store.today():date));}
     private static String clock(int h,int m){return String.format(Locale.KOREAN,"%02d:%02d",h,m);}
     private static String hourText(int h){return (h<12?"오전 ":"오후 ")+(h%12==0?12:h%12)+"시";}
     private static String duration(int mins){return mins<60?mins+"분":mins/60+"시간"+(mins%60==0?"":" "+mins%60+"분");}
@@ -229,10 +330,10 @@ public class MainActivity extends Activity {
         TextView add=u.button("복약 알림 추가",HomeUi.PAPER,HomeUi.LEAF,()->editSchedule(null));
         add.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.startIcon(add,"plus",HomeUi.LEAF,17,7);u.pad(add,3,3);body.addView(add);
         section("마음과 생활");u.divider(body);for(Schedule s:schedules)if(!Schedule.MEDICATION.equals(s.type))showSchedule(s);
-        section("숲 책상");LinearLayout movement=u.row();u.pad(movement,1,7);
+        section("내 마을");LinearLayout movement=u.row();u.pad(movement,1,7);
         LinearLayout mwords=u.col();mwords.addView(u.text("장면 움직임",16,HomeUi.INK,true));
-        mwords.addView(u.text("꺼 두면 고양이와 숲이 조용히 멈춰요.",13,HomeUi.QUIET,false));u.weight(movement,mwords);
-        Switch motion=new Switch(this);motion.setMinWidth(u.dp(48));motion.setMinHeight(u.dp(48));motion.setContentDescription("고양이와 숲의 움직임");
+        mwords.addView(u.text("꺼 두면 고양이와 마을 풍경이 잔잔한 그림으로 남아요.",13,HomeUi.QUIET,false));u.weight(movement,mwords);
+        Switch motion=new Switch(this);motion.setMinWidth(u.dp(48));motion.setMinHeight(u.dp(48));motion.setContentDescription("고양이와 마을의 움직임");
         motion.setChecked(getSharedPreferences("ui",MODE_PRIVATE).getBoolean("scene_motion",true));
         motion.setOnCheckedChangeListener((button,on)->getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("scene_motion",on).apply());
         movement.addView(motion);body.addView(movement);
@@ -367,6 +468,30 @@ final class Stationery extends Drawable {
             path.rewind();path.moveTo(w-32*d,0);path.lineTo(w-22*d,0);path.lineTo(w-22*d,13*d);path.lineTo(w-27*d,10*d);path.lineTo(w-32*d,14*d);path.close();
             fill(0xffc9c8a5);c.drawPath(path,p);
         }else{edge(0xffd1d4c4,.75f);for(float x=0;x<w;x+=7*d)c.drawLine(x,h/2,Math.min(w,x+3.2f*d),h/2,p);}
+        c.restore();
+    }
+}
+
+/** Cut wood signs for the map HUD, with a single contour, inked edge and tiny side pegs. */
+final class VillageSign extends Drawable {
+    private final int kind;private final float d;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final Path shape=new Path();
+    VillageSign(int kind,float density){this.kind=kind;d=density;}
+    @Override public void setAlpha(int a){} @Override public void setColorFilter(ColorFilter f){}
+    @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    private void fill(int a){p.setColor(a);p.setStyle(Paint.Style.FILL);}
+    @Override public void draw(Canvas c){
+        Rect b=getBounds();if(b.isEmpty())return;c.save();c.translate(b.left,b.top);
+        float w=b.width(),h=b.height(),e=d*1.2f,r=Math.min(9*d,h*.2f);
+        shape.rewind();shape.moveTo(e+r,e+1.4f*d);shape.lineTo(w-r*1.5f,e);
+        shape.quadTo(w-e,e,w-e,e+r);shape.lineTo(w-e,h-e-r);shape.quadTo(w-e,h-e,w-r,h-e);
+        shape.lineTo(r*1.4f,h-e-1.1f*d);shape.quadTo(e,h-e,e,h-r-1.1f*d);
+        shape.lineTo(e,e+r);shape.quadTo(e,e+1.4f*d,r+e,e+1.4f*d);shape.close();
+        boolean dark=kind==3;
+        int face=dark?0xff36594e:kind==0?0xfff6e4b8:kind==1?0xfff0f2d9:0xfffff2d4;
+        fill(face);c.drawPath(shape,p);p.setStyle(Paint.Style.STROKE);p.setColor(dark?0xff29483a:0xff796e52);p.setStrokeWidth(d*1.1f);c.drawPath(shape,p);
+        p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeWidth(d*.85f);p.setColor(dark?0xff71917b:0xffc4b389);
+        c.drawLine(r*1.4f,h-e-3*d,w-r*1.4f,h-e-3.7f*d,p);
+        if(kind==0){fill(0xff9d8259);c.drawCircle(e+5*d,h/2,d*1.25f,p);c.drawCircle(w-e-5*d,h/2,d*1.25f,p);}
         c.restore();
     }
 }

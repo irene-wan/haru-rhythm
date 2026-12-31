@@ -1,6 +1,6 @@
-# 하루리듬 v3.0 — 나만의 숲마을
+# 하루리듬 v3.0.1 — 나만의 숲마을
 
-**World:** an original, small pastoral village filling the home screen, not a picture above a tracker dashboard. Residents are tiny four-legged animals rather than humanoid writing cats. Terrain gives visible places for homes, trees, bridges, flowers, and optional decorations to appear. A cozy original village with experience-first art; no copied game assets or UI.
+**World:** an original, small pastoral village filling the home screen, not a picture above a tracker dashboard. Residents use the selected original B concept: a slim four-legged cream cat with one brown ear and brush-tipped tail, not humanoid writing cats. Terrain gives visible places for homes, trees, bridges, flowers, and optional decorations to appear. A cozy original village with experience-first art; no copied game assets or UI.
 
 **Surface modes:** Home = Experience + Operate; diary/alerts/quick entry = Operate; report = Read + Operate. Clear Android system Back, insets, text scale, and explicit native accessible touch controls.
 
@@ -12,6 +12,6 @@
 
 **Rules:** one leaf per date for each actual med/mind/sleep/outdoor record category, regardless of mood/energy scores, taken/skipped status or number of doses. Honest partial and zero entries count. No penalty for missing days, no decay, no extra reward for repeated edits. Lifetime milestones unlock fixed structures; spending leaves never lowers stage. Local ledger stores only date/category masks, count and owned decor as necessary for deduplication, never scores, notes or schedule labels. Diary writes and credits are atomic, and existing diary rows are reconciled on migration.
 
-**Motion:** tiny quadruped walking, sniffing, blinking and resting, plus restrained water, leaves and ambient landscape. A tap is a friendly reaction, not a task. No arbitrary urgency or prolonged animations. 24fps bound to visible focused scene; reduced motion and accessibility respected. Clinical screens remain readable.
+**Motion:** authored whole-body sprite cels with a fixed ground pivot (not individually rotated limbs): walking, sniffing, blinking and resting, plus restrained water, leaves and ambient landscape. A tap is a friendly reaction, not a task. No arbitrary urgency or prolonged animations. 24fps bound to visible focused scene; reduced motion and accessibility respected. Clinical screens remain readable.
 
 **Review:** fresh/late stages, automatic unlock and decor install, prior records/update, duplicate edits, notification-led credits, different actual values with equal reward, native phone captures/accessibility and reduced animation. Derived from locally downloaded frontend-design and Impeccable and actual user feedback.

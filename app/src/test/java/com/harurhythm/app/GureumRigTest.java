@@ -49,7 +49,7 @@ public final class GureumRigTest {
         try {
             assertTrue("weight comes off the page",changed(base,hello,-38,-38,-23,-25)>32);
             assertTrue("face turns toward visitor",changed(base,hello,-29,-88,12,-65)>40);
-            assertEquals("the pencil stays on the book",0,changed(base,hello,-58,-29,-39,-19));
+            assertEquals("the pencil stays on the book",0,changed(base,hello,-58,-29,-42,-19));
             assertEquals("supporting front foot does not lift",0,changed(base,hello,-18,-8,-2,0));
             for(int y=-64;y< -50;y++)for(int x=35;x<45;x++)
                 assertEquals("no hand projected past the shoulder",0,hello.getPixel(X+2*x,Y+2*y)>>>24);

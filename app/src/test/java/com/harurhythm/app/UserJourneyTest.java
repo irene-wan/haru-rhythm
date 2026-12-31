@@ -37,8 +37,8 @@ public class UserJourneyTest {
     @Test public void mainAndQuickPanels() throws Exception {
         Context c=RuntimeEnvironment.getApplication();
         MainActivity main=Robolectric.buildActivity(MainActivity.class).setup().get();
-        onscreen(main,"오늘의 숲 일기");
-        tap(main,"세 번 눌러 기록");
+        onscreen(main,"구름이의 창가");
+        tap(main,"마음 기록하기");
         Intent requested=Shadows.shadowOf(main).getNextStartedActivity();
         assertEquals("MOOD",requested.getStringExtra("type"));
         QuickLogActivity mood=Robolectric.buildActivity(QuickLogActivity.class,requested).setup().get();
@@ -59,6 +59,9 @@ public class UserJourneyTest {
     @Test public void reminderHasActionButDoesNotLogItself() throws Exception {
         android.app.Application c=RuntimeEnvironment.getApplication();
         Shadows.shadowOf(c).grantPermissions(Manifest.permission.POST_NOTIFICATIONS);
+        java.util.List<Schedule> schedules=Store.getSchedules(c);
+        for(Schedule schedule:schedules) if(schedule.id.equals("med-morning")) schedule.enabled=true;
+        Store.saveSchedules(c,schedules);
         assertTrue(ReminderScheduler.showNow(c,"med-morning"));
         ShadowNotificationManager manager=Shadows.shadowOf(c.getSystemService(NotificationManager.class));
         Notification n=manager.getNotification("med-morning@"+Store.today(),1);

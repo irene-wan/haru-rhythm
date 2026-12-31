@@ -2,7 +2,7 @@
 """Read-only diary smoke check via ADB. Requires an unlocked test device with the installed app.
 Starts the launcher and taps only the three navigation controls; does not alter records,
 permissions, schedules or trigger a report export. Raw UI and health records are never printed.
-Usage: python3 tools/check-device-ui.py [--serial ADB_SERIAL]
+Usage: python3 tools/check-device-ui.py [--serial ADB_SERIAL] [--package PACKAGE]
 """
 import argparse
 import re
@@ -45,10 +45,13 @@ def target(tree, label):
     return str((x1+x2)//2), str((y1+y2)//2)
 
 def main():
+    global PACKAGE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", help="Select one authorized test phone or emulator")
     parser.add_argument("--self-test", action="store_true", help="Test parser on synthetic navigation controls only")
+    parser.add_argument("--package", choices=["com.harurhythm.app", "com.harurhythm.app.preview"], default=PACKAGE)
     args = parser.parse_args()
+    PACKAGE = args.package
     if args.self_test:
         example = '<hierarchy><node text="알림 설정" package="com.harurhythm.app" enabled="true" clickable="true" bounds="[2,4][12,20]"/><node text="알림 설정" package="another.app" enabled="true" clickable="true" bounds="[1,2][9,10]"/></hierarchy>'
         assert target(get_root(example),"알림 설정") == ("7","12")
@@ -77,7 +80,7 @@ def main():
         run("shell","input","tap",x,y)
     if not run("shell","pm","path",PACKAGE).strip().startswith("package:"):
         raise ValueError("Install the app on the test device first.")
-    run("shell","am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-n",PACKAGE+"/.MainActivity")
+    run("shell","am","start","-W","-a","android.intent.action.MAIN","-c","android.intent.category.LAUNCHER","-n",PACKAGE+"/com.harurhythm.app.MainActivity")
     press("알림 설정");wait_for("알림 설정, 현재 화면");print("PASS: settings navigation")
     press("진료 보고서");wait_for("나의 리듬 보고서");print("PASS: report navigation (no PDF shared)")
     run("shell","input","keyevent","4")

@@ -5,7 +5,8 @@ import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
@@ -107,23 +108,16 @@ public class AlarmReceiver extends BroadcastReceiver {
         if(nm==null)return;
         // Preserve existing user sound, vibration, and importance choices across app updates.
         NotificationChannel ch=new NotificationChannel(ReminderScheduler.CHANNEL,"하루 기록 알림",NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("내가 정한 시간에 창가에서 오는 작은 기록 편지");
+        ch.setDescription("내가 정한 시간에 숲속에서 오는 작은 기록 편지");
         ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
     }
     private static Bitmap portrait(Context c) {
-        // Resolve from the compiled resource table, not from the Java namespace: the preview
-        // and upgrade builds share source but have different installed package IDs.
-        String resourcePackage=c.getResources().getResourcePackageName(R.drawable.ic_reminder);
-        int res=c.getResources().getIdentifier("haru_cat_portrait","drawable",resourcePackage);
-        if(res==0)return null;
-        BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-        BitmapFactory.decodeResource(c.getResources(),res,o);
-        o.inSampleSize=1;
-        while(Math.max(o.outHeight,o.outWidth)/o.inSampleSize>192)o.inSampleSize*=2;
-        o.inJustDecodeBounds=false;o.inScaled=false;
-        return BitmapFactory.decodeResource(c.getResources(),res,o);
+        // Android notification thumbnails are static; the in-app record sheet animates the rig.
+        Bitmap icon=Bitmap.createBitmap(144,144,Bitmap.Config.ARGB_8888);
+        GureumCatRenderer.drawPortrait(new Canvas(icon),new Paint(Paint.ANTI_ALIAS_FLAG),72f,72f,136f,0f,-1f,true);
+        return icon;
     }
     static boolean show(Context c,Schedule s,String date) {
         ensureChannel(c);

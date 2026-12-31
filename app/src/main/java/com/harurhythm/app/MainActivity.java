@@ -4,7 +4,10 @@ import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
+import android.graphics.*;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
@@ -26,8 +29,8 @@ public class MainActivity extends Activity {
     private static final int NOTIFICATIONS=701;
     private int yHome,ySettings,greetingIndex;
     private boolean accessOpen,privacyOpen,exactWhenArmed;
-    private static final String[] GREETINGS={"오늘 마음은 어땠어?", "지금 마음은 어떤 쪽이야?", "오늘은 어떤 느낌이 남았어?", "잠깐, 네 하루를 들려줄래?"};
-    private static final String[] HELLOS={"내 옆자리 비워 뒀어.", "이 자리는 언제든 네 거야.", "같이 창밖 좀 볼까?"};
+    private static final String[] GREETINGS={"오늘 마음은 어땠어?", "지금 기분은 어때?", "오늘 하루 어땠어?", "잠깐, 이야기해 줄래?"};
+    private static final String[] HELLOS={"내 옆자리 비워 뒀어.", "이 자리는 언제든 네 거야.", "잠깐 쉬었다 갈래?"};
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);u=new HomeUi(this);
@@ -70,7 +73,7 @@ public class MainActivity extends Activity {
         root.addView(head);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);scroll.setClipToPadding(false);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        body=u.col();u.pad(body,18,3);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+        body=u.col();body.setClipToPadding(false);body.setClipChildren(false);u.pad(body,18,3);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
         if(settings)renderSettings();else renderDay();
         u.space(body,20);final ScrollView target=scroll;int pos=settings?ySettings:yHome;
         target.post(()->target.scrollTo(0,pos));
@@ -80,8 +83,9 @@ public class MainActivity extends Activity {
     }
     private void addNav(LinearLayout nav,String title,String glyph,boolean active,Runnable action){
         int tone=active?HomeUi.LEAF:HomeUi.QUIET;
-        TextView t=u.button(title,active?HomeUi.SAGE:HomeUi.CARD,tone,action);t.setTextSize(12);u.pad(t,3,4);t.setMinHeight(u.dp(52));
+        TextView t=u.button(title,HomeUi.CARD,tone,action);t.setTextSize(12);u.pad(t,3,4);t.setMinHeight(u.dp(52));
         t.setCompoundDrawables(null,u.glyph(glyph,tone,20),null,null);t.setCompoundDrawablePadding(u.dp(1));
+        if(active)t.setBackground(new RippleDrawable(ColorStateList.valueOf(0x26385a49),new Stationery(2,u.dp(1)),null));
         t.setSelected(active);t.setContentDescription(title+(active?", 현재 화면":""));u.weight(nav,t);
     }
     private void section(String s){
@@ -92,29 +96,32 @@ public class MainActivity extends Activity {
     private void renderDay(){
         final boolean today=date.equals(Store.today());final JSONObject day=Store.getDay(this,date);
         final boolean checked=day.has("mood")||day.has("energy")||day.has("pleasure");
-        // Illustration + the little natural-language response share one surface. No scores affect the cat.
-        LinearLayout page=u.col();page.setBackground(u.bg(HomeUi.CARD,23,true));page.setClipToOutline(true);
-        FrameLayout window=new FrameLayout(this);
-        final HomeForestView painting=new HomeForestView(this);window.addView(painting,new FrameLayout.LayoutParams(-1,-2));
-        TextView plate=u.text("구름이의 창가",12,HomeUi.LEAF,true);
-        plate.setBackground(u.bg(0xfffbf8ee,7,false));u.pad(plate,9,4);
-        plate.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        FrameLayout.LayoutParams stamp=new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.LEFT);stamp.leftMargin=u.dp(12);stamp.topMargin=u.dp(12);window.addView(plate,stamp);
-        LinearLayout speech=u.col();u.pad(speech,17,12);
+        // One continuous panorama, edge to edge, with the actual field journal resting on its sill.
+        final FrameLayout window=new FrameLayout(this);final HomeForestView painting=new HomeForestView(this);
+        window.addView(painting,new FrameLayout.LayoutParams(-1,-2));
+        TextView plate=u.title("구름이에게 인사",16);plate.setTextColor(0xff4d4f38);u.pad(plate,11,4);
+        plate.setBackground(new Stationery(0,u.dp(1)));plate.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams stamp=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.LEFT);
+        stamp.leftMargin=u.dp(17);stamp.bottomMargin=u.dp(11);window.addView(plate,stamp);
         String normal=checked?(today?"오늘 이야기는 여기에 있어.":"그날 이야기는 여기에 있어."):(today?GREETINGS[dateIndex()]:"그날 마음은 어땠어?");
+        LinearLayout speech=u.col();speech.setBackground(new Stationery(1,u.dp(1)));
+        speech.setPadding(u.dp(19),u.dp(12),u.dp(16),u.dp(13));
         TextView line=u.title(greetingIndex>0?HELLOS[(greetingIndex-1)%HELLOS.length]:normal,23);u.heading(line);speech.addView(line);
         TextView small=u.text(checked?
                 ("기분 "+scoreText(day,"mood")+"   에너지 "+scoreText(day,"energy")+"   흥미 "+scoreText(day,"pleasure")):
-                "기분, 에너지, 흥미를 세 번 톡 눌러 남겨요.",14,HomeUi.QUIET,false);
-        u.space(speech,4);speech.addView(small);u.space(speech,10);
+                "기분, 에너지, 흥미를 세 번 눌러 남겨요.",14,HomeUi.QUIET,false);
+        u.space(speech,1);speech.addView(small);u.space(speech,9);
         String cta=checked?"마음 기록 수정":"마음 기록하기";
         TextView record=u.button(cta,HomeUi.LEAF,Color.WHITE,()->quick("MOOD","manual_mood","마음 체크인",12));
+        record.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(record,14,5);u.startIcon(record,"note",0xfff1f1d8,19,9);
+        record.setBackground(new RippleDrawable(ColorStateList.valueOf(0x38ffffff),new Stationery(3,u.dp(1)),null));
         speech.addView(record,new LinearLayout.LayoutParams(-1,-2));
-        // Optional tiny encounter: no points, streak, guilt or contribution to a health record.
-        window.setContentDescription("창가에 앉은 페르시안 고양이 구름이, 인사하기");
-        u.click(window,HomeUi.CARD,0,()->{greetingIndex=greetingIndex%HELLOS.length+1;
+        window.setContentDescription("숲 책상에서 일기를 쓰는 페르시안 고양이 구름이, 인사하기");
+        u.click(window,HomeUi.PAPER,0,()->{greetingIndex=greetingIndex%HELLOS.length+1;
             line.setText(HELLOS[greetingIndex-1]);painting.greet();window.announceForAccessibility(line.getText());});
-        page.addView(window,new LinearLayout.LayoutParams(-1,-2));page.addView(speech);body.addView(page);
+        LinearLayout.LayoutParams full=new LinearLayout.LayoutParams(-1,-2);full.leftMargin=-u.dp(18);full.rightMargin=-u.dp(18);
+        body.addView(window,full);LinearLayout.LayoutParams page=new LinearLayout.LayoutParams(-1,-2);
+        page.topMargin=-u.dp(4);body.addView(speech,page);
         // On first launch the notification-first path is discoverable; dismissal has no cost.
         if(today&&!notificationsAllowed()&&!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("invite_hidden",false)){
             LinearLayout invite=u.row();u.space(body,4);
@@ -128,7 +135,7 @@ public class MainActivity extends Activity {
         journal.addView(dayArrow(true,true),new LinearLayout.LayoutParams(u.dp(48),u.dp(48)));
         journal.addView(dayArrow(false,!today),new LinearLayout.LayoutParams(u.dp(48),u.dp(48)));body.addView(journal);
         if(!today){info(body,"복약 항목은 현재 알림 목록이에요. 기억나는 것만 남겨요.");u.space(body,6);}
-        u.divider(body);
+        journalRule();
         JSONArray entries=day.optJSONArray("meds");Map<String,JSONObject> meds=new LinkedHashMap<>();
         if(entries!=null)for(int i=0;i<entries.length();i++){JSONObject o=entries.optJSONObject(i);if(o!=null)meds.put(o.optString("scheduleId"),o);}
         List<Schedule> schedules=Store.getSchedules(this);int medCount=0;
@@ -160,14 +167,20 @@ public class MainActivity extends Activity {
     private String medSummary(JSONObject m){return "skipped".equals(m.optString("status"))?"미복용으로 기록":"taken".equals(m.optString("status"))&&m.has("hour")?hourText(m.optInt("hour"))+" 복용":"복약 기록 없음";}
     private void recordRow(String icon,String title,String summary,String action,Runnable call){
         LinearLayout row=u.row();row.setMinimumHeight(u.dp(62));u.pad(row,2,9);
-        row.addView(u.icon(icon,HomeUi.LEAF,22),new LinearLayout.LayoutParams(u.dp(23),u.dp(23)));u.space(row,11);
+        FrameLayout iconPatch=new FrameLayout(this);int patch="moon".equals(icon)?HomeUi.LILAC:"sun".equals(icon)?HomeUi.HONEY:"note".equals(icon)?HomeUi.ROSE:HomeUi.SAGE;
+        iconPatch.setBackground(u.bg(patch,11,false));iconPatch.addView(u.icon(icon,HomeUi.LEAF,20),new FrameLayout.LayoutParams(u.dp(21),u.dp(21),Gravity.CENTER));
+        row.addView(iconPatch,new LinearLayout.LayoutParams(u.dp(32),u.dp(32)));u.space(row,10);
         LinearLayout copy=u.col();copy.addView(u.text(title,16,HomeUi.INK,true));
         TextView words=u.text(summary,13,HomeUi.QUIET,false);words.setMaxLines(2);words.setEllipsize(TextUtils.TruncateAt.END);copy.addView(words);u.weight(row,copy);
         u.space(row,5);TextView chip=u.text(action,13,HomeUi.LEAF,true);row.addView(chip);u.space(row,3);
         row.addView(u.icon("chevron-right",HomeUi.LEAF,13),new LinearLayout.LayoutParams(u.dp(13),u.dp(13)));
         // Whole row, not a tiny trailing link, is the touch and TalkBack target.
         row.setContentDescription(title+", "+("note".equals(icon)&&"열기".equals(action)?"저장된 메모":"".equals(summary)?"기록 없음":summary)+", "+action);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        u.click(row,HomeUi.PAPER,6,call);body.addView(row);u.divider(body);
+        u.click(row,HomeUi.PAPER,6,call);body.addView(row);journalRule();
+    }
+    private void journalRule(){
+        View rule=new View(this);rule.setBackground(new Stationery(4,u.dp(1)));rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        body.addView(rule,new LinearLayout.LayoutParams(-1,u.dp(1)));
     }
     private void showNote(String note){
         ScrollView frame=new ScrollView(this);TextView v=u.text(note,16,HomeUi.INK,false);u.pad(v,20,8);v.setTextIsSelectable(true);frame.addView(v);
@@ -216,6 +229,13 @@ public class MainActivity extends Activity {
         TextView add=u.button("복약 알림 추가",HomeUi.PAPER,HomeUi.LEAF,()->editSchedule(null));
         add.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.startIcon(add,"plus",HomeUi.LEAF,17,7);u.pad(add,3,3);body.addView(add);
         section("마음과 생활");u.divider(body);for(Schedule s:schedules)if(!Schedule.MEDICATION.equals(s.type))showSchedule(s);
+        section("숲 책상");LinearLayout movement=u.row();u.pad(movement,1,7);
+        LinearLayout mwords=u.col();mwords.addView(u.text("장면 움직임",16,HomeUi.INK,true));
+        mwords.addView(u.text("꺼 두면 고양이와 숲이 조용히 멈춰요.",13,HomeUi.QUIET,false));u.weight(movement,mwords);
+        Switch motion=new Switch(this);motion.setMinWidth(u.dp(48));motion.setMinHeight(u.dp(48));motion.setContentDescription("고양이와 숲의 움직임");
+        motion.setChecked(getSharedPreferences("ui",MODE_PRIVATE).getBoolean("scene_motion",true));
+        motion.setOnCheckedChangeListener((button,on)->getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("scene_motion",on).apply());
+        movement.addView(motion);body.addView(movement);
         u.space(body,15);TextView privacy=u.button(privacyOpen?"내 기록 보관 안내 접기":"내 기록은 어디에 보관되나요?",HomeUi.PAPER,HomeUi.QUIET,()->{privacyOpen=!privacyOpen;redraw();});
         privacy.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.startIcon(privacy,"lock",HomeUi.QUIET,17,7);u.pad(privacy,2,4);body.addView(privacy);
         if(privacyOpen){
@@ -319,5 +339,34 @@ public class MainActivity extends Activity {
             ReminderScheduler.rescheduleAll(this);redraw();
             Toast.makeText(this,notificationsAllowed()?"알림을 사용할 수 있어요.":"허용하지 않아도 앱 안에서 기록할 수 있어요.",Toast.LENGTH_SHORT).show();
         }
+    }
+}
+
+/** Painted field-journal materials shared by the panorama label, writing paper and active tab. */
+final class Stationery extends Drawable {
+    private final int mode;private final float d;private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);private final Path path=new Path();
+    Stationery(int mode,float densityPx){this.mode=mode;this.d=Math.max(1,densityPx);}
+    @Override public void setAlpha(int v){} @Override public void setColorFilter(ColorFilter f){} @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    private void fill(int color){p.setStyle(Paint.Style.FILL);p.setColor(color);}
+    private void edge(int color,float width){p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(d*width);p.setColor(color);p.setStrokeCap(Paint.Cap.ROUND);}
+    @Override public void draw(Canvas c){
+        Rect b=getBounds();float w=b.width(),h=b.height();c.save();c.translate(b.left,b.top);
+        if(mode==0){ // small field sign, not a badge floating on a photo
+            path.rewind();path.moveTo(0,4*d);path.lineTo(w-6*d,2*d);path.lineTo(w,5*d);path.lineTo(w-d,h-3*d);
+            path.lineTo(3*d,h);path.close();fill(0xffe8d6aa);c.drawPath(path,p);edge(0xff93876b,.85f);c.drawPath(path,p);
+            fill(0xff89795a);c.drawCircle(4.6f*d,h*.52f,.95f*d,p);c.drawCircle(w-4.6f*d,h*.50f,.95f*d,p);
+        }else if(mode==1){ // a single loose notebook leaf, slightly deckled lower edge
+            path.rewind();path.moveTo(0,4*d);path.lineTo(w-11*d,0);path.lineTo(w,10*d);path.lineTo(w-2*d,h-4*d);
+            path.lineTo(w*.72f,h-2*d);path.lineTo(w*.3f,h-3*d);path.lineTo(2*d,h);path.close();
+            fill(0xfffffdf3);c.drawPath(path,p);edge(0xffccc7ac,.75f);c.drawPath(path,p);
+            edge(0xffc8bda4,.75f);c.drawLine(w-11*d,d,w-11*d,9*d,p);c.drawLine(w-11*d,9*d,w-d,10*d,p);
+        }else if(mode==2){fill(HomeUi.CARD);c.drawRect(0,0,w,h,p);fill(HomeUi.LEAF);c.drawRoundRect(w*.38f,h-2.5f*d,w*.62f,h,1.2f*d,1.2f*d,p);
+        }else if(mode==3){fill(HomeUi.LEAF);c.drawRoundRect(0,0,w,h,5*d,5*d,p);
+            // Bookcloth and a linen bookmark set this action apart from standard capsule buttons.
+            edge(0xff738776,.7f);c.drawLine(6*d,3*d,6*d,h-3*d,p);
+            path.rewind();path.moveTo(w-32*d,0);path.lineTo(w-22*d,0);path.lineTo(w-22*d,13*d);path.lineTo(w-27*d,10*d);path.lineTo(w-32*d,14*d);path.close();
+            fill(0xffc9c8a5);c.drawPath(path,p);
+        }else{edge(0xffd1d4c4,.75f);for(float x=0;x<w;x+=7*d)c.drawLine(x,h/2,Math.min(w,x+3.2f*d),h/2,p);}
+        c.restore();
     }
 }

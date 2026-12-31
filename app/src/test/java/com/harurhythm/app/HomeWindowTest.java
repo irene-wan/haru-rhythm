@@ -6,6 +6,7 @@ import android.widget.EditText;
 import org.robolectric.shadows.ShadowAlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -39,7 +40,7 @@ public final class HomeWindowTest {
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
         String today=Store.today(), yesterday=LocalDate.parse(today).minusDays(1).toString();
         String empty=Store.getDay(c,today).toString();
-        assertTrue(find(a,"창가에 앉은 페르시안 고양이 구름이, 인사하기",true).performClick());
+        assertTrue(find(a,"숲 책상에서 일기를 쓰는 페르시안 고양이 구름이, 인사하기",true).performClick());
         find(a,"내 옆자리 비워 뒀어.",false);assertEquals(empty,Store.getDay(c,today).toString());
         assertFalse(find(a,"다음 날짜",true).isEnabled());assertTrue(find(a,"이전 날짜",true).performClick());
         find(a,"오늘 날짜로 돌아가기",true);
@@ -61,11 +62,11 @@ public final class HomeWindowTest {
     @Test public void mealPresetAddsWithoutKeyboardAndRejectsDuplicateSample(){
         Context c=RuntimeEnvironment.getApplication();MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
         int original=Store.getSchedules(c).size();assertTrue(find(a,"알림 설정",false).performClick());
-        assertTrue(find(a,"복약 알림 추가",false).performClick());AlertDialog dialog=ShadowAlertDialog.getLatestAlertDialog();
+        assertTrue(find(a,"복약 알림 추가",false).performClick());Shadows.shadowOf(Looper.getMainLooper()).idle();AlertDialog dialog=ShadowAlertDialog.getLatestAlertDialog();
         assertNotNull(dialog);View decor=dialog.getWindow().getDecorView();
         View evening=match(decor,"저녁 식후",false);assertNotNull(evening);assertTrue(evening.performClick());
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();assertTrue(dialog.isShowing());
-        EditText name=(EditText)match(decor,"복약 알림 이름",true);assertNotNull(name);assertNotNull(name.getError());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();Shadows.shadowOf(Looper.getMainLooper()).idle();assertTrue(dialog.isShowing());
+        EditText name=(EditText)match(decor,"복약 알림 이름",true);assertNotNull("Name field",name);assertNotNull("Duplicate schedule must show field error",name.getError());
         assertEquals(original,Store.getSchedules(c).size());
         View lunch=match(decor,"점심 식후",false);assertNotNull(lunch);assertTrue(lunch.performClick());
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();

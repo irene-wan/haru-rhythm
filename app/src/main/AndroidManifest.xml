@@ -18,10 +18,10 @@
         </activity>
         <activity android:name=".QuickLogActivity" android:exported="false"
             android:theme="@style/HaruQuickTheme" android:excludeFromRecents="true"
-            android:taskAffinity="com.harurhythm.app.quick" android:windowSoftInputMode="adjustResize"/>
+            android:taskAffinity="${applicationId}.quick" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".ReportActivity" android:exported="false"/>
         <receiver android:name=".AlarmReceiver" android:exported="false"/>
-        <receiver android:name=".MedicationReplyReceiver" android:exported="false"/>
+        <receiver android:name=".MedicationActionReceiver" android:exported="false"/>
         <receiver android:name=".RestartReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

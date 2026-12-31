@@ -14,8 +14,6 @@ public class ReminderLogicCheck {
         expect(RhythmTime.overnightMinutes(23,30,7,15),465);
         expect(RhythmTime.overnightMinutes(1,0,8,30),450);
         expect(RhythmTime.overnightMinutes(0,0,0,0),0);
-        expect(RhythmTime.confirmed("ㅇㅇ"),true);expect(RhythmTime.confirmed(" 네 "),true);
-        expect(RhythmTime.confirmed("아니요"),false);expect(RhythmTime.confirmed("아직 안먹음"),false);expect(RhythmTime.confirmed(null),false);
         ZoneId k=ZoneId.of("Asia/Seoul"), nys=ZoneId.of("America/New_York");
         ZonedDateTime a=ZonedDateTime.of(2026,12,31,11,59,0,0,k);
         expect(RhythmTime.next(a,12,0),ZonedDateTime.of(2026,12,31,12,0,0,0,k));

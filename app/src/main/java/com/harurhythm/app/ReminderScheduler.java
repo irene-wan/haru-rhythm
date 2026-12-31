@@ -1,7 +1,6 @@
 package com.harurhythm.app;
 
 import android.app.AlarmManager;
-import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -38,10 +37,13 @@ public final class ReminderScheduler {
         for (Schedule s : items) {
             if (!valid(s)) continue;
             if (s.enabled) {
+                String previous=prefs.getString("spec:"+s.id,null);
+                String currentSpec=spec(c,s);
+                if(force || (previous!=null && !currentSpec.equals(previous))) AlarmReceiver.invalidate(c,s.id);
                 long due=prefs.getLong("due:"+s.id,0L);
                 long now=System.currentTimeMillis();
                 // Opening the home screen during an OS-delayed alarm must not silently skip today.
-                boolean armed=!force && due>now-6L*3600*1000 && spec(c,s).equals(prefs.getString("spec:"+s.id,""))
+                boolean armed=!force && due>now-6L*3600*1000 && currentSpec.equals(previous)
                         && alarm(c,s.id,0,PendingIntent.FLAG_NO_CREATE)!=null;
                 if (!armed) scheduleNext(c,s);
                 current.add(s.id);
@@ -51,17 +53,13 @@ public final class ReminderScheduler {
         for (String id : prev) {
             PendingIntent p = alarm(c,id,0,PendingIntent.FLAG_NO_CREATE);
             if (p!=null && am!=null) { am.cancel(p); p.cancel(); }
-            NotificationManager nm = c.getSystemService(NotificationManager.class);
-            if(nm != null) {
-                nm.cancel(id+"@"+Store.today(),1);
-                nm.cancel(id+"@"+java.time.LocalDate.now().minusDays(1),1);
-            }
+            AlarmReceiver.invalidate(c,id);
             prefs.edit().remove("due:"+id).remove("spec:"+id).apply();
         }
         prefs.edit().putStringSet("ids",current).apply();
     }
-    private static String spec(Context c,Schedule s) {
-        return s.hour+":"+s.minute+":"+java.time.ZoneId.systemDefault().getId()+":"+hasExactAccess(c);
+    static String spec(Context c,Schedule s) {
+        return "v2:"+s.hour+":"+s.minute+":"+java.time.ZoneId.systemDefault().getId()+":"+hasExactAccess(c)+":"+s.type+":"+s.label;
     }
     /** On-demand preview uses today's real log sheet; it never marks a dose merely by displaying. */
     public static boolean showNow(Context c,String activeScheduleId) {

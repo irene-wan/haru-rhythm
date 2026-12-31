@@ -32,9 +32,4 @@ public final class RhythmTime {
         int wake = LocalTime.of(wh, wm).toSecondOfDay()/60;
         return Math.floorMod(wake-bed, 24*60);
     }
-    public static boolean confirmed(String input) {
-        if (input == null) return false;
-        String s = input.trim().toLowerCase(java.util.Locale.ROOT);
-        return "ㅇㅇ".equals(s) || "네".equals(s) || "복용".equals(s) || "완료".equals(s) || "yes".equals(s);
-    }
 }

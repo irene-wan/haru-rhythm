@@ -1,10 +1,12 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
-    <!-- Original simplified cream cat silhouette, intentionally flat with soft cocoa linework. -->
-    <path android:fillColor="#F8F3E3" android:strokeColor="#80685D" android:strokeWidth="2.2" android:strokeLineJoin="round" android:pathData="M12,28 Q10,18 13,9 Q15,6 18,9 L25,17 Q31,15 38,17 L46,10 Q49,7 51,11 Q54,19 52,28 Q58,32 53,37 Q58,42 51,46 Q46,51 36,51 L28,51 Q17,52 11,46 Q5,42 11,37 Q6,33 12,28 Z"/>
-    <path android:fillColor="#E4C5BA" android:pathData="M15,13 Q18,15 21,19 L15,21 Z M49,13 L44,19 L51,21 Z"/>
-    <path android:fillColor="#80685D" android:pathData="M23,28 a2.15,2.15 0,1 0,0.01,4.3 a2.15,2.15 0,1 0,-0.01,-4.3 M41,28 a2.15,2.15 0,1 0,0.01,4.3 a2.15,2.15 0,1 0,-0.01,-4.3"/>
-    <path android:fillColor="#D28C84" android:pathData="M29,34 Q32,32 35,34 L32,37 Z"/>
-    <path android:fillColor="#00000000" android:strokeColor="#80685D" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M32,37 Q31,41 27,40 M32,37 Q33,41 37,40 M13,35 L8,35 M13,39 L8,41 M51,35 L56,35 M51,39 L56,41"/>
-    <path android:fillColor="#E4B6A8" android:pathData="M16,34 a4,1.8 0,1 0,8,0 a4,1.8 0,1 0,-8,0 M40,34 a4,1.8 0,1 0,8,0 a4,1.8 0,1 0,-8,0"/>
-    <path android:fillColor="#A4B597" android:strokeColor="#80685D" android:strokeWidth="1.8" android:strokeLineJoin="round" android:pathData="M18,48 Q30,51 46,48 Q43,57 33,59 Q23,55 18,48 Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <!-- Field-guide portrait: the same chestnut ear marking and three-quarter face as the village resident. -->
+    <group android:translateX="30" android:translateY="38" android:scaleX="1.25" android:scaleY="1.25">
+        <path android:fillColor="#FFEFD7" android:strokeColor="#604F49" android:strokeWidth="1.7" android:strokeLineJoin="round" android:pathData="M-16,-6 Q-20,-14 -19,-23 Q-18.5,-26 -16,-24.8 Q-10,-22 -5.9,-17.8 Q0.6,-19.6 5.3,-17.8 Q10.8,-24.5 15.4,-25.9 Q18,-26.4 18.5,-23.3 Q20,-18 18,-10.7 Q22.8,-4.6 22.5,0.8 Q22.8,5.6 19.3,7.7 Q15.8,13 7.6,14 Q-2.5,16.1 -11.8,10.2 Q-18,6.1 -19,1 Q-20.2,-3.3 -16,-6Z"/>
+        <path android:fillColor="#CE916D" android:pathData="M-17.4,-22.9 Q-13,-21.8 -7.1,-16.4 Q-5.4,-13.7 -8.2,-11.7 Q-12.5,-9.3 -15.8,-6.1 Q-13.7,-10.1 -16,-13.2 Q-18,-18.2 -17.4,-22.9Z"/>
+        <path android:fillColor="#E5A9A0" android:pathData="M11.4,-17.2 Q13.6,-21.2 16,-22 Q17.2,-18.3 16.4,-14.6Z"/>
+        <path android:fillColor="#403A38" android:pathData="M-0.7,-5.4 a1.55,2.2 0,1 0,0,4.4 a1.55,2.2 0,1 0,0,-4.4Z M14.3,-6 a1.25,2.2 0,1 0,0,4.4 a1.25,2.2 0,1 0,0,-4.4Z"/>
+        <path android:fillColor="#604F49" android:pathData="M8,0.3 Q9.5,0.05 11,0.2 Q11.3,1.1 9.8,2.1 Q9.25,2.4 8.05,0.95Z"/>
+        <path android:fillColor="#00000000" android:strokeColor="#604F49" android:strokeWidth="0.9" android:strokeLineCap="round" android:pathData="M-8.3,2.1 Q-11,1.5 -13.5,1.9 M-8.2,4.3 Q-10.5,4.8 -12.1,5.8"/>
+    </group>
 </vector>

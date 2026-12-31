@@ -112,6 +112,6 @@ final class GureumPortraitView extends View {
         // Flat calm palette; the shared renderer is responsible for genuine eye/body motion.
         boolean still=reduceMotion();float elapsed=still?0f:((SystemClock.uptimeMillis()-born+phase)/1000f);
         catPaint.reset();catPaint.setAntiAlias(true);
-        GureumCatRenderer.drawPortrait(c,catPaint,cx,cy+size*.014f,size*.93f,elapsed,1f,still);
+        VillageCatRenderer.drawPortrait(c,catPaint,cx,cy,size*.86f,elapsed,still);
     }
 }

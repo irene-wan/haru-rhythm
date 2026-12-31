@@ -180,7 +180,7 @@ public class QuickLogActivity extends Activity {
     private void saveChosenAnswers(){
         JSONObject p=new JSONObject();int count=0;for(int n=0;n<3;n++)if(answers[n]>0){put(p,keys[n],answers[n]);count++;}
         if(count==0){toast("기존 기록은 그대로예요.");finish();return;}
-        savePatch(p,count==3?"구름이가 오늘 마음을 기록했어요.":"고른 답만 기록했어요.");
+        savePatch(p,count==3?"오늘 마음 기록을 남겼어요.":"고른 답만 기록했어요.");
     }
     private JSONObject med(JSONObject d){
         if(d==null||id==null)return null;JSONArray rows=d.optJSONArray("meds");if(rows==null)return null;
@@ -191,7 +191,7 @@ public class QuickLogActivity extends Activity {
     private static String medSummary(JSONObject m){return "taken".equals(m.optString("status"))&&m.has("hour")?hour(m.optInt("hour"))+" 복용":"미복용";}
     private void medPanel(){
         JSONObject m=med(initial);boolean existing=m!=null;
-        u.hero(page,"구름이의 복약 수첩",label,existing?"이날 기록: "+medSummary(m):"먹은 시각을 하나 고르면 바로 남겨요.",QuickPaper.SAGE);
+        u.hero(page,"마을 복약 수첩",label,existing?"이날 기록: "+medSummary(m):"먹은 시각을 하나 고르면 바로 남겨요.",QuickPaper.SAGE);
         if(existing&&!editingExisting){
             u.add(page,u.primary("기록 수정",()->{editingExisting=true;render(false);}),10);
             noteLink(page);return;
@@ -285,7 +285,7 @@ public class QuickLogActivity extends Activity {
         int y=scroll==null?0:scroll.getScrollY();render(false);final ScrollView target=scroll;target.post(()->target.scrollTo(0,y));
     }
     private void sleepPanel(){
-        u.hero(page,"구름이의 아침 편지","지난밤, 몇 시간 잤어요?","일어난 날짜에 남겨요. 대략 골라도 괜찮아요.",QuickPaper.LILAC);
+        u.hero(page,"마을의 아침 편지","지난밤, 몇 시간 잤어요?","일어난 날짜에 남겨요. 대략 골라도 괜찮아요.",QuickPaper.LILAC);
         u.add(page,u.text("실제로 잔 시간",15,QuickPaper.INK,true),13);
         durationGrid("sleep",new int[]{240,360,420,480,540});
         String times=bedH<0&&wakeH<0?"취침·기상 시각도 남기기":hm(bedH,bedM)+"  →  "+hm(wakeH,wakeM);
@@ -319,7 +319,7 @@ public class QuickLogActivity extends Activity {
         if(initial.optInt(k,-1)!=v||!initial.has(k))put(patch,k,v);
     }
     private void walkPanel(){
-        u.hero(page,"구름이의 바깥 편지","바깥에서 어떻게 보냈어요?","산책과 햇빛은 따로 기록해요. 하나만 골라도 돼요.",QuickPaper.SAGE);
+        u.hero(page,"마을의 바깥 편지","바깥에서 어떻게 보냈어요?","산책과 햇빛은 따로 기록해요. 하나만 골라도 돼요.",QuickPaper.SAGE);
         u.add(page,u.text("산책한 시간",15,QuickPaper.INK,true),10);durationGrid("walk",new int[]{0,10,20,30,60});
         u.add(page,u.text("햇빛을 쬔 시간",15,QuickPaper.INK,true),10);durationGrid("sun",new int[]{0,10,20,30,60});
         errorSlot();u.add(page,u.primary("활동 기록 저장",()->{
@@ -394,7 +394,7 @@ public class QuickLogActivity extends Activity {
     private void resetMemo(){editMemo=false;noteDraft="";editBase="";}
     private boolean noteDirty(){return editMemo?!noteVersion(noteDraft).equals(editBase):!noteDraft.trim().isEmpty();}
     private void memoPanel(){
-        u.hero(page,"구름이의 여백",editMemo?"이날 메모를 고칠까요?":"따로 남기고 싶은 게 있나요?",
+        u.hero(page,"마을 일기의 여백",editMemo?"이날 메모를 고칠까요?":"따로 남기고 싶은 게 있나요?",
             editMemo?"수정 저장을 눌러야 원래 메모가 바뀌어요.":"이날 메모에 덧붙여요. 다른 답은 바뀌지 않아요.",QuickPaper.STRAW);
         String existing=Store.getDay(this,date).optString("note","");
         if(!editMemo&&!existing.trim().isEmpty()){

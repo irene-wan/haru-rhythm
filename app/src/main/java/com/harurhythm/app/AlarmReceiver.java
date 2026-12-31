@@ -116,7 +116,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     private static Bitmap portrait(Context c) {
         // Android notification thumbnails are static; the in-app record sheet animates the rig.
         Bitmap icon=Bitmap.createBitmap(144,144,Bitmap.Config.ARGB_8888);
-        GureumCatRenderer.drawPortrait(new Canvas(icon),new Paint(Paint.ANTI_ALIAS_FLAG),72f,72f,136f,0f,-1f,true);
+        VillageCatRenderer.drawPortrait(new Canvas(icon),new Paint(Paint.ANTI_ALIAS_FLAG),72f,72f,136f,0f,true);
         return icon;
     }
     static boolean show(Context c,Schedule s,String date) {
@@ -132,11 +132,11 @@ public class AlarmReceiver extends BroadcastReceiver {
         boolean complete=alreadyCompleted(c,s,date);
         String title,body;
         if(complete) {
-            title="오늘 기록이 있어요";body="구름이의 기록실에서 다시 볼 수 있어요.";
+            title="오늘 기록이 있어요";body="숲속 마을의 기록실에서 다시 볼 수 있어요.";
         } else {
             switch(s.type) {
                 case Schedule.MEDICATION: title=s.label+" · 복약 기록"; body="이미 복용했다면 지금 시각으로 기록해요. 다른 시각은 ‘시간 선택’.";break;
-                case Schedule.MOOD: title="지금 마음은 어떤 편이야?";body="구름이의 질문 세 가지. 가장 가까운 느낌을 톡톡 골라요.";break;
+                case Schedule.MOOD: title="지금 마음은 어떤 편이야?";body="마을 친구의 질문 세 가지. 가장 가까운 느낌을 톡톡 골라요.";break;
                 case Schedule.SLEEP: title="지난밤엔 어떻게 잤어?";body="잠든 시각과 깬 시각을 남겨요.";break;
                 case Schedule.WALK: title="오늘 바깥 공기는 어땠어?";body="산책이나 햇빛을 누린 시간을 골라요.";break;
                 default:return false;

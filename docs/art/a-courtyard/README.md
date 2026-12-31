@@ -1,0 +1,7 @@
+# A courtyard: the selected illustration itself (3.2.1)
+
+The user asked to reuse the previously generated A illustration, rather than redraw it. `approved-source.png` is the exact 780 × 1118 artwork rectangle from the approved concept board. The scene was not recolored, smoothed, restyled, zoom-cropped, or regenerated as a whole. The embedded cat and its local shadow were removed using a localized image edit, and all pixels outside the repair were copied from the selected artwork. The runtime background and the exact original raised-paw idle cutout are saved as lossless WebP. The brushwork, leaves, roof, blue curtain, left tea table and cups remain original.
+
+The cat is separate from the background. At the original start node it reconstructs the selected pose, on the original doorstep. On interaction it uses the existing Brush Tail walking, greeting, and facility action cels, not another static painting. Walking changes its location and leaves the original doorway empty. The preserved original courtyard is A's close location; `마을 전체` leads to the existing larger A village to see unlocked facilities and decorations, and `찻집 앞` returns to the original scene. The two locations share the same local diary and growth ledger. C and D remain unchanged.
+
+See `fidelity.json` for the asset-level original-pixel and recomposition comparison. Native view captures exercise the exact rasterized game scene, not a mockup.

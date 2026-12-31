@@ -1,0 +1,55 @@
+{
+  "reference": "approved-source.png",
+  "approved_board_crop": [
+    0,
+    158,
+    780,
+    1276
+  ],
+  "approved_board_crop_exact": true,
+  "dimensions": [
+    780,
+    1118
+  ],
+  "generated_dimensions": [
+    1047,
+    1501
+  ],
+  "master_source_untouched_outside_mask": true,
+  "unchanged_entire_frame_pct": 93.562,
+  "patch_pixels": 58123,
+  "total_pixels": 872040,
+  "changed_pixels": 56144,
+  "registration_samples": 120,
+  "registration_median_confidence": 0.9444470378423493,
+  "reg_offset_p90": [
+    1.68,
+    1.013
+  ],
+  "scene_webp_quality": 100,
+  "scene_webp_size": 1025906,
+  "scene_webp_vs_master_rgb_mae": 0.0,
+  "scene_webp_vs_master_exact": true,
+  "idle_webp_size": 45920,
+  "idle_crop": [
+    432,
+    543,
+    741,
+    855
+  ],
+  "idle_draw_anchor": [
+    586.5,
+    855
+  ],
+  "idle_visible_alpha_bounds": [
+    2,
+    2,
+    307,
+    310
+  ],
+  "scene_sha256": "063aeb0331a095d9e75c5043ac43f25ee67c10c470729dfe305a00cf008a513b",
+  "idle_sha256": "657aeacd32d8e7e0c0a377c93e8b180261db86a303aae3f617ec31729c46ddc6",
+  "frame_note": "Lossless runtime WebP equals clean master; outside the local restoration mask it equals the original board pixel-for-pixel.",
+  "idle_reassembled_complete_rgb_mae": 0.455,
+  "idle_reassembled_complete_psnr": 34.967
+}

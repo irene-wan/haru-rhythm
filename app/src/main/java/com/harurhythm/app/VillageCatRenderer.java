@@ -1,80 +1,82 @@
 package com.harurhythm.app;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Rect;
-import android.graphics.RectF;
+import android.graphics.*;
 import android.util.Log;
 import java.io.IOException;
 import java.io.InputStream;
 
-/**
- * Renders original transparent cels without warping the body, separating the limbs, or
- * changing the world-space anchor when a frame's silhouette changes. Atlas bitmaps are
- * decoded once per process, independent of density. No Activity or patient data is retained.
- */
+/** Density-neutral whole-character cels. All share the same foot-plane, preserve the
+ * chosen face, and are never split into independently bobbing disconnected limbs. */
 final class VillageCatRenderer {
     static final int CELL=256, GROUND=228, COLS=4;
-    static final String BODY="cats/brush_tail.png", FACE="cats/brush_tail_portrait.png";
+    static final String BODY="cats/brush_tail_hd.webp",FACE="cats/brush_tail_portrait.png";
+    private static final String[] PATHS={BODY,FACE,"cats/brush_greeting.webp","cats/brush_breakdowns.webp","cats/brush_greeting_blink.webp"};
+    private static final int[] PAGE_WIDTH={1536,512,512,2304,512},PAGE_HEIGHT={1152,256,512,384,512};
     private static final class Cache {
-        private Bitmap body,face;
-        private boolean triedBody,triedFace;
-        synchronized Bitmap get(Context c,boolean portrait){
-            if(portrait?triedFace:triedBody)return portrait?face:body;
-            if(portrait)triedFace=true;else triedBody=true;
-            String asset=portrait?FACE:BODY;
-            try(InputStream stream=c.getAssets().open(asset)){
-                BitmapFactory.Options o=new BitmapFactory.Options();
-                o.inScaled=false;o.inPreferredConfig=Bitmap.Config.ARGB_8888;
-                Bitmap b=BitmapFactory.decodeStream(stream,null,o);
-                int width=portrait?CELL*2:CELL*COLS,height=portrait?CELL:CELL*3;
-                if(b==null||b.getWidth()!=width||b.getHeight()!=height)throw new IOException("Unexpected atlas size");
-                b.setDensity(Bitmap.DENSITY_NONE);
-                if(portrait)face=b;else body=b;
-                return b;
-            }catch(IOException e){
-                // Losing a cosmetic asset must never prevent someone recording from an alert.
-                Log.w("VillageArt","Could not load packaged sprite "+asset,e);
-                return null;
-            }
+        final Bitmap[] page=new Bitmap[5],tile=new Bitmap[20];final boolean[] tried=new boolean[5];
+        synchronized Bitmap page(Context c,int id){
+            if(tried[id])return page[id];tried[id]=true;
+            try(InputStream in=c.getAssets().open(PATHS[id])){
+                BitmapFactory.Options o=new BitmapFactory.Options();o.inScaled=false;o.inPreferredConfig=Bitmap.Config.ARGB_8888;
+                Bitmap b=BitmapFactory.decodeStream(in,null,o);
+                if(b==null||b.getWidth()!=PAGE_WIDTH[id]||b.getHeight()!=PAGE_HEIGHT[id])throw new IOException("Unexpected packaged atlas size");
+                b.setDensity(Bitmap.DENSITY_NONE);return page[id]=b;
+            }catch(IOException e){Log.w("VillageArt","Could not load "+PATHS[id],e);return null;}
+        }
+        synchronized Bitmap tile(Context c,int id){
+            if(tile[id]!=null)return tile[id];
+            int p=id<=11?0:id==12?2:id==16?4:3;Bitmap b=page(c,p);if(b==null)return null;
+            int side=p==0||p==3?384:512;
+            int col=p==0?id%4:p==3?(id<=15?id-13:id-14):0, row=p==0?id/4:0;
+            Bitmap t=Bitmap.createBitmap(b,side*col,side*row,side,side);t.setDensity(Bitmap.DENSITY_NONE);
+            return tile[id]=t;
         }
     }
     private static final Cache CACHE=new Cache();
-    private final Bitmap atlas;
+    private final Context app;private final Bitmap atlas;private final boolean face;
     private final Paint ink=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
-    private final Rect source=new Rect();
-    private final RectF dest=new RectF();
-    private final boolean face;
-    private VillageCatRenderer(Context c,boolean portrait){face=portrait;atlas=CACHE.get(c,portrait);}
+    private final Rect source=new Rect();private final RectF dest=new RectF();
+    private final BrushTailActing.Sample action=new BrushTailActing.Sample();
+    private final float[] vertices=new float[BrushTailActing.COUNT*2];
+    private VillageCatRenderer(Context c,boolean portrait){face=portrait;app=c.getApplicationContext();atlas=CACHE.page(app,portrait?1:0);}
     static VillageCatRenderer body(Context c){return new VillageCatRenderer(c,false);}
     static VillageCatRenderer portrait(Context c){return new VillageCatRenderer(c,true);}
     boolean ready(){return atlas!=null;}
+    /** Action time is local seconds; stride is travelled screen pixels, not elapsed time. */
+    void drawPose(Canvas c,float cx,float floor,float width,String name,float seconds,float stride,boolean left,boolean reduced){
+        if(face||atlas==null||c==null||!(width>0)||!Float.isFinite(width))return;
+        BrushTailActing.sample(action,name,seconds,stride,width,reduced);
+        if(reduced){draw(c,cx,floor,width,action.cel,left);return;}
+        Bitmap art=CACHE.tile(app,action.cel);
+        if(art==null){draw(c,cx,floor,width,0,left);return;}
+        BrushTailActing.mesh(action,vertices);
+        int save=c.save();
+        c.translate(cx,floor);c.scale((left?-1:1)*width/CELL,width/CELL);
+        c.translate(-CELL*.5f,-GROUND);
+        c.drawBitmapMesh(art,BrushTailActing.SEG,BrushTailActing.SEG,vertices,0,null,0,ink);
+        c.restoreToCount(save);
+    }
     void draw(Canvas c,float cx,float floor,float width,int cel,boolean left){
         if(face||atlas==null||c==null||!(width>0)||!Float.isFinite(width))return;
-        cel=Math.max(0,Math.min(11,cel));
-        int x=(cel%COLS)*CELL,y=(cel/COLS)*CELL;
-        source.set(x,y,x+CELL,y+CELL);
-        float top=floor-width*GROUND/CELL;
-        dest.set(cx-width*.5f,top,cx+width*.5f,top+width);
+        cel=Math.max(0,Math.min(19,cel));Bitmap art=atlas;
+        if(cel<=11){
+            int side=384,x=(cel%COLS)*side,y=(cel/COLS)*side;source.set(x,y,x+side,y+side);
+        }else {
+            Bitmap t=CACHE.tile(app,cel);
+            if(t==null){source.set(0,0,384,384);}else{art=t;source.set(0,0,t.getWidth(),t.getHeight());}
+        }
+        float top=floor-width*GROUND/CELL;dest.set(cx-width*.5f,top,cx+width*.5f,top+width);
         int save=c.save();if(left)c.scale(-1,1,cx,floor);
-        c.drawBitmap(atlas,source,dest,ink);c.restoreToCount(save);
+        c.drawBitmap(art,source,dest,ink);c.restoreToCount(save);
     }
-    /** Time is local to the sheet; it never tracks a score or a person's actions. */
     static int portraitCel(float seconds,boolean reduced){
-        if(reduced||!Float.isFinite(seconds))return 0;
-        float p=Math.max(0f,seconds)%4.25f;
+        if(reduced||!Float.isFinite(seconds))return 0;float p=Math.max(0f,seconds)%4.25f;
         return p>=1.90f&&p<2.10f?1:0;
     }
     void drawPortrait(Canvas c,float x,float y,float width,float seconds,boolean reduced){
         if(!face||atlas==null||c==null||!(width>0)||!Float.isFinite(width))return;
-        int i=portraitCel(seconds,reduced);
-        // The print sheet has a 4px transparent guard around each portrait. Trim this
-        // packing margin (identically in both cels), not the ears or fine whiskers.
-        int g=4;source.set(i*CELL+g,g,(i+1)*CELL-g,CELL-g);
-        dest.set(x-width*.5f,y-width*.5f,x+width*.5f,y+width*.5f);
-        c.drawBitmap(atlas,source,dest,ink);
+        int i=portraitCel(seconds,reduced),g=4;source.set(i*CELL+g,g,(i+1)*CELL-g,CELL-g);
+        dest.set(x-width*.5f,y-width*.5f,x+width*.5f,y+width*.5f);c.drawBitmap(atlas,source,dest,ink);
     }
 }

@@ -26,6 +26,7 @@ final class VillageArt {
         boolean shown(int stage,int decorations){return level>0?level<=stage:(bit&decorations)!=0;}
     }
     final VillageTheme theme; final Bitmap scene; final Item[] items;
+    final VillageMap game;
     final float left,right,y,width; final float starterX,starterY; final String starterLabel;
     String placeName(int level){if(level==1)return starterLabel;for(Item p:items)if(p.level==level)return p.label;return VillageSceneView.PLACES[level];}
     private static VillageArt cached;
@@ -53,6 +54,7 @@ final class VillageArt {
             String id=obj.optString("id");if(!id.matches("stage[2-7]|flowerbed|lantern|bench"))continue;
             Bitmap im=decode(c,path+id,768);if(im!=null)all.add(new Item(id,obj,im));}
         all.sort(Comparator.comparingDouble(o->o.y));items=all.toArray(new Item[0]);
+        game=new VillageMap(root==null?null:root.optJSONObject("game"),this);
     }
     private static Bitmap decode(Context c,String path,int max){
         for(String ext:new String[]{".webp",".png"}){

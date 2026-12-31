@@ -8,139 +8,323 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 
-/** A small living stage: one camera, independent unlocked props, and a cel-animated resident.
- * Placement is authored per world. No scores, medication choices, notes or schedule data enter here. */
+/** A small offline walkable world. Health records never enter touch handling or animation.
+ * World points are normalized to the same painted plate used by every camera size. */
 public final class VillageSceneView extends View {
     static final String[] PLACES={"꼬리붓","찻집 터","들꽃밭","우편 오두막","나무다리","유리 온실","연못 독서터","마을 장터"};
-    private static final int ACTION_BASE=0x014d7200,FRAME_MS=42;
-    private static final float HELLO_SECONDS=1.1f;
-    private final VillageArt art;
+    private static final int ACTION_BASE=0x014d7200,FRAME_MS=33;
+    private static final String[] PLACE_IDS={"cat","starter","stage2","stage3","stage4","stage5","stage6","stage7","flowerbed","lantern","bench"};
+    public interface InteractionListener { void onPlaceSelected(String id,String title); }
+    private InteractionListener listener;
+    private Runnable clearSelection,cameraChanged;private boolean publishedOverview;
+    final VillageArt art;
+    final VillageWalk actor;
+    final VillageCamera camera;
     private final VillageCatRenderer cats;
-    private final BrushTailActor.Pose hero=new BrushTailActor.Pose();
     private final Rect visible=new Rect();
+    private final RectF dest=new RectF();
+    private final RectF unitPlate=new RectF(0,0,1,1);
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private final RectF dest=new RectF(),scene=new RectF();
+    private final VillageAtmosphere ink;
     private final SharedPreferences prefs;
     private final AccessibilityManager access;
-    private float seconds,helloAt=-5,heroTimeAtHello;
-    private int stage=1,decos,selected=-1;
-    private boolean ready,running,fromTouch;
-    private float tx,ty;
+    private final float density,slop;
+    private float seconds,idleAfter=8,noticeUntil=0,markUntil=0,markX,markY,landmarkX,landmarkY,placeAt=-20;
+    private float downX,downY,lastX,lastY,span,midX,midY;
+    private boolean gesture,drag,pinched,ready,running,follow;
+    private String selected="",notice="",arrival="";
+    private int stage=1,decos,walkCount,cycle;
     private long last;
+    private final Runnable clearStatic=()->{notice="";markUntil=0;invalidate();};
     private final Runnable tick=new Runnable(){public void run(){
         if(!running)return;if(!eligible()){stop();return;}
-        long now=SystemClock.uptimeMillis();seconds+=Math.max(0,Math.min(100,now-last))*.001f;
-        last=now;invalidate();postDelayed(this,FRAME_MS);
+        long now=SystemClock.uptimeMillis();float dt=Math.max(0,Math.min(120,now-last))*.001f;last=now;
+        advance(dt);invalidate();postDelayed(this,FRAME_MS);
     }};
-    private final Runnable dismissLabel=()->{selected=-1;invalidate();};
     private final SharedPreferences.OnSharedPreferenceChangeListener watcher=(s,k)->{if("scene_motion".equals(k)){refresh();invalidate();}};
+    private final AccessibilityManager.TouchExplorationStateChangeListener accessWatcher=enabled->{refresh();invalidate();};
     public VillageSceneView(Context c){this(c,VillageTheme.current(c));}
     VillageSceneView(Context c,VillageTheme theme){
         super(c);prefs=c.getSharedPreferences("ui",Context.MODE_PRIVATE);access=c.getSystemService(AccessibilityManager.class);
-        art=VillageArt.load(c,theme);cats=VillageCatRenderer.body(c);
+        density=getResources().getDisplayMetrics().density;slop=ViewConfiguration.get(c).getScaledTouchSlop();
+        art=VillageArt.load(c,theme);cats=VillageCatRenderer.body(c);camera=new VillageCamera(art.game);
+        actor=new VillageWalk(art.game.makeGraph(),art.game.start);ink=new VillageAtmosphere(getResources(),art.theme);
         setClickable(true);setFocusable(true);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         setProgress(VillageProgress.snapshot(c));ready=true;
     }
-    private String place(int index){
-        return index==0?PLACES[0]:art.placeName(index);
-    }
+    public void setCameraStateListener(Runnable r){cameraChanged=r;publishedOverview=camera.overview;if(r!=null)r.run();}
+    private void updateMode(){if(publishedOverview!=camera.overview){publishedOverview=camera.overview;if(cameraChanged!=null)cameraChanged.run();}}
+    public void setOnSelectionCleared(Runnable r){clearSelection=r;}
+    private void clearChip(){if(clearSelection!=null)clearSelection.run();}
+    public void setInteractionListener(InteractionListener l){listener=l;}
     public void setProgress(VillageProgress.Snapshot s){
-        if(s==null)return;stage=Math.min(7,Math.max(1,s.stage));
+        if(s==null)return;int old=stage;stage=Math.min(7,Math.max(1,s.stage));actor.map.stage=stage;
         decos=(s.hasDecoration("flowerbed")?1:0)|(s.hasDecoration("lantern")?2:0)|(s.hasDecoration("bench")?4:0);
-        setContentDescription(art.theme.name+", "+stage+"단계. "+place(stage)+
-            ((decos&1)!=0?", 꽃 화단":"")+((decos&2)!=0?", 등불":"")+((decos&4)!=0?", 벤치":"")+". 고양이에게 인사하기");
+        setContentDescription(art.theme.name+", "+stage+"단계. "+art.placeName(stage)+
+            ((decos&1)!=0?", 꽃 화단":"")+((decos&2)!=0?", 등불":"")+((decos&4)!=0?", 벤치":"")+
+            ". 두 번 탭해 고양이에게 인사하거나 동작 메뉴에서 장소를 골라 보세요.");
+        if(ready&&stage>old&&camera.width>0){camera.showAll();follow=false;updateMode();}
         invalidate();
     }
-    private float heroTime(float t){return helloAt<0||t<helloAt?t:heroTimeAtHello+Math.max(0,t-helloAt-HELLO_SECONDS);}
-    public void greet(){if(!reduced()&&(helloAt<0||seconds-helloAt>=HELLO_SECONDS)){
-        heroTimeAtHello=heroTime(seconds);helloAt=seconds;}invalidate();}
     private boolean reduced(){return !prefs.getBoolean("scene_motion",true)||!ValueAnimator.areAnimatorsEnabled()||(access!=null&&access.isTouchExplorationEnabled());}
     private boolean eligible(){return ready&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&hasWindowFocus()&&!reduced()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();}
     private void stop(){running=false;removeCallbacks(tick);}
-    private void refresh(){if(!ready)return;if(!eligible())stop();else if(!running){running=true;last=SystemClock.uptimeMillis();postDelayed(tick,FRAME_MS);invalidate();}}
-    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();prefs.registerOnSharedPreferenceChangeListener(watcher);post(this::refresh);}
-    @Override protected void onDetachedFromWindow(){stop();removeCallbacks(dismissLabel);prefs.unregisterOnSharedPreferenceChangeListener(watcher);super.onDetachedFromWindow();}
+    private void refresh(){if(!ready)return;
+        if(reduced()&&actor.walking()){actor.finishWithoutMotion();if(!arrival.isEmpty()){speak(arrival,false);arrival="";}}
+        if(!eligible())stop();else if(!running){running=true;last=SystemClock.uptimeMillis();postDelayed(tick,FRAME_MS);invalidate();}
+    }
+    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();prefs.registerOnSharedPreferenceChangeListener(watcher);
+        if(access!=null)access.addTouchExplorationStateChangeListener(accessWatcher);post(this::refresh);}
+    @Override protected void onDetachedFromWindow(){stop();removeCallbacks(clearStatic);prefs.unregisterOnSharedPreferenceChangeListener(watcher);
+        if(access!=null)access.removeTouchExplorationStateChangeListener(accessWatcher);
+        super.onDetachedFromWindow();}
     @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);if(ready){if(v)refresh();else stop();}}
     @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);refresh();}
     @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);refresh();}
-    @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(ready)post(this::refresh);}
-    private void camera(float w,float h){
-        float ratio=art.scene!=null?art.scene.getWidth()/(float)art.scene.getHeight():.64f;
-        // Crop at most 6% of a side; on tablets/landscape keep the complete play field instead of zooming.
-        float width=Math.min(Math.max(w,h*ratio),Math.min(w*1.12f,h*ratio*1.12f));
-        float height=width/ratio;float top=(h-height)*.5f;
-        if(top>0&&art.theme!=VillageTheme.C)top=0; // Do not put a blank band between the header and the art.
-        scene.set((w-width)*.5f,top,(w+width)*.5f,top+height);
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(ready){camera.update(w,h);post(this::refresh);}}
+    public void toggleOverview(){follow=false;if(camera.overview)resetCamera();else camera.showAll();updateMode();invalidate();}
+    public void resetCamera(){follow=false;camera.reset();camera.track(actor.x,actor.y,3f,heroWidth());updateMode();invalidate();}
+    public boolean isOverview(){return camera.overview;}
+    public void zoomBy(float factor){follow=false;camera.zoomAt(factor,getWidth()*.5f,getHeight()*.5f);updateMode();invalidate();}
+    private void speak(String text,boolean announce){
+        notice=text;noticeUntil=seconds+3.3f;
+        if(announce)announceForAccessibility(text);
+        removeCallbacks(clearStatic);if(reduced())postDelayed(clearStatic,3700);invalidate();
     }
-    private float x(float u){return scene.left+u*scene.width();}
-    private float y(float v){return scene.top+v*scene.height();}
-    private void position(float t,boolean still){
-        float at=heroTime(t);
-        BrushTailActor.sample(hero,0,at,still);
-        float step=Math.max(0,Math.min(1,(hero.x-157f)/49f));float w=art.width*scene.width();
-        float range=(art.right-art.left)*scene.width();
-        if(hero.cel>=BrushTailActor.WALK_FIRST&&hero.cel<BrushTailActor.WALK_FIRST+BrushTailActor.WALK_COUNT){
-            float distance=(hero.facesLeft?1f-step:step)*range;
-            int phase=(int)Math.floor(distance/Math.max(1f,w*.07f));hero.cel=1+(phase%8);
+    private void pauseRoam(){idleAfter=seconds+16;}
+    public void greet(){greetCat();}
+    public void greetCat(){camera.track(actor.x,actor.y,3f,heroWidth());greetToward(!actor.left);}
+    private void greetToward(boolean left){
+        clearChip();pauseRoam();selected="cat";arrival="";markUntil=0;actor.greet(left);
+        String[] greetings={"왔구나.","여기, 옆에 앉아.","같이 좀 걸을까?"};
+        speak(greetings[(cycle++)%greetings.length],true);
+    }
+    private boolean available(String id){
+        if("starter".equals(id))return true;
+        for(VillageArt.Item p:art.items)if(p.id.equals(id))return p.shown(stage,decos);
+        return false;
+    }
+    public void exploreNextPlace(){
+        int at=0;for(int i=0;i<PLACE_IDS.length;i++)if(PLACE_IDS[i].equals(selected))at=i;
+        for(int k=1;k<PLACE_IDS.length+1;k++){String id=PLACE_IDS[(at+k)%PLACE_IDS.length];
+            if(available(id)){visit(id);return;}}
+    }
+    private String title(String id){if(id.equals("starter"))return art.starterLabel;
+        for(VillageArt.Item item:art.items)if(item.id.equals(id))return item.label;return "";}
+    private String pose(String id){
+        switch(id){
+            case "bench":case "stage6": return "rest";
+            case "flowerbed":case "stage2":case "stage5": return "sniff";
+            case "stage3":case "stage7": return "greet";
+            case "stage4":return "idle";
+            case "starter":return art.theme==VillageTheme.A?"sniff":"sit";
+            default:return "sit";
         }
-        hero.x=x(art.left+step*(art.right-art.left));hero.y=y(art.y);
-        hero.width=w;if(!still&&helloAt>=0&&t>=helloAt&&t-helloAt<HELLO_SECONDS)hero.cel=BrushTailActor.STAND;
+    }
+    private String line(String id){
+        switch(id){
+            case "starter":return art.theme==VillageTheme.C?"책방 불빛이 따뜻해.":art.theme==VillageTheme.A?"찻집 앞은 따뜻해.":"여긴 바람이 잘 들어.";
+            case "flowerbed": case "stage2":return "킁킁. 이 꽃은 무슨 향이지?";
+            case "stage3":return "편지 한 장이 도착했네.";
+            case "stage4":return "다리 밑 물소리, 들려?";
+            case "stage5":return "새 잎이 고개를 내밀었어.";
+            case "stage6":return "한 페이지 읽다가 … 꾸벅.";
+            case "stage7":return "마을 장터에 마실 왔어.";
+            case "lantern":return "여기는 불빛이 포근해.";
+            case "bench":return "잠깐 눈을 붙일래.";
+            default:return "잠깐 쉬어 갈까?";
+        }
+    }
+    private VillagePaths.Snap approach(String id){
+        Integer node=art.game.targets.get(id);
+        if(node!=null&&actor.map.minStage[node]<=stage)return actor.map.node(node);
+        if(node!=null)return actor.map.snap(actor.map.p[node].x,actor.map.p[node].y);
+        for(VillageArt.Item p:art.items)if(p.id.equals(id))return actor.map.snap(p.x,p.y+.025f);
+        return actor.map.snap(art.starterX,art.starterY);
+    }
+    public boolean visitPlace(String id){if(id==null||!available(id))return false;visit(id);return true;}
+    private void visit(String id){
+        if(!available(id))return;
+        String title=title(id);VillagePaths.Snap goal=approach(id);
+        pauseRoam();selected=id;markX=goal.point.x;markY=goal.point.y;markUntil=seconds+4;
+        landmarkX=art.starterX;landmarkY=art.starterY;placeAt=seconds;
+        for(VillageArt.Item p:art.items)if(p.id.equals(id)){landmarkX=p.x;landmarkY=p.y-p.w*.15f;break;}
+        boolean still=reduced();actor.go(goal,pose(id),still);
+        if(!actor.walking())faceLandmark();follow=!still;arrival=actor.walking()?line(id):"";
+        if(still)camera.track(actor.x,actor.y,2f,heroWidth());
+        speak(actor.walking()?title+"에 가 보자.":line(id),true);
+        if(listener!=null)listener.onPlaceSelected(id,title);
+    }
+    private void faceLandmark(){if(Math.abs(landmarkX-actor.x)>.01f)actor.left=landmarkX<actor.x;}
+    private void ground(VillagePaths.Snap goal){
+        clearChip();pauseRoam();selected="ground";markX=goal.point.x;markY=goal.point.y;markUntil=seconds+3;
+        boolean still=reduced();actor.go(goal,"idle",still);follow=!still;arrival="";
+        speak(actor.walking()?"이쪽으로 갈게.":"여기 도착.",false);
+    }
+    /** Bounded drift only on connected painted ground, and not while someone is inspecting a place. */
+    private void wander(){
+        VillagePaths.Snap s=actor.map.snap(actor.x,actor.y);
+        int node=(walkCount++%2==0)?s.a:s.b;
+        int[] choices=new int[actor.map.p.length];int n=0;
+        for(int i=0;i<choices.length;i++)if(actor.map.edge[node][i]&&actor.map.minStage[i]<=stage)choices[n++]=i;
+        if(n>0){
+            VillagePaths.Point b=actor.map.p[choices[(walkCount/2)%n]],a=actor.map.p[node];
+            float f=VillageMap.clip(.14f/Math.max(.01f,actor.map.distance(a,b)),.16f,.85f);
+            VillagePaths.Snap target=actor.map.snap(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f);
+            actor.go(target,walkCount%3==0?"sit":"sniff",false);
+        }
+        idleAfter=seconds+12;if(!selected.isEmpty())clearChip();selected="";follow=false;
+    }
+    void advance(float dt){
+        seconds+=dt;boolean walking=actor.walking();actor.advance(dt,art.game.scale(actor.y));
+        if(walking&&!actor.walking()&&!arrival.isEmpty()){faceLandmark();speak(arrival,false);arrival="";pauseRoam();}
+        if(follow)camera.track(actor.x,actor.y,dt,heroWidth());
+        if(!actor.walking()&&seconds>idleAfter&&!gesture){wander();}
     }
     private void itemBounds(VillageArt.Item p){
-        float w=p.w*scene.width(),h=w*p.image.getHeight()/p.image.getWidth(),cx=x(p.x),bottom=y(p.y);
+        float w=p.w*camera.world.width(),h=w*p.image.getHeight()/p.image.getWidth(),cx=camera.x(p.x),bottom=camera.y(p.y);
         dest.set(cx-w*.5f,bottom-h,cx+w*.5f,bottom);
     }
+    private float heroWidth(){return art.width*camera.world.width()*art.game.scale(actor.y);}
     private void item(Canvas c,VillageArt.Item p){itemBounds(p);pen.setColor(0xffffffff);c.drawBitmap(p.image,null,dest,pen);}
-    private void resident(Canvas c){
-        float x=hero.x,y=hero.y,w=hero.width;
-        pen.setColor(art.theme==VillageTheme.C?0x47343c58:0x373f3529);
-        c.drawOval(x-w*.21f,y-w*.023f,x+w*.21f,y+w*.032f,pen);cats.draw(c,x,y,w,hero.cel,hero.facesLeft);
+    private void resident(Canvas c,boolean still){
+        float x=camera.x(actor.x),y=camera.y(actor.y),w=heroWidth();
+        pen.setColor(art.theme==VillageTheme.C?0x4c293648:0x373f3529);
+        c.drawOval(x-w*.21f,y-w*.023f,x+w*.21f,y+w*.032f,pen);
+        cats.drawPose(c,x,y,w,actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
+        if(!still&&!actor.walking()&&actor.elapsed<3.25f&&!selected.isEmpty()){
+            float side=actor.left?-1:1;String fx=null;
+            switch(selected){
+            case "starter":fx=art.theme==VillageTheme.C?"firefly":"petal";break;
+            case "stage2":case "stage5":case "flowerbed": fx="petal";break;
+            case "stage4":fx="ripple";break;
+            case "stage3":fx="letter";break;
+            case "lantern":fx="firefly";break;
+            default:break;
+            }
+            if(fx!=null)ink.wisp(c,fx,x+side*w*.30f,y-(fx.equals("ripple")?.02f:.43f)*w,w*.86f,actor.elapsed,0);
+        }
     }
-    @Override protected void onDraw(Canvas c){super.onDraw(c);renderFrame(c,seconds,reduced());}
+    /** Restore only the painted foreground contour over the occupied actor rectangle.
+     * Whole-plate repainting would incorrectly cover unlocked props and the rest of the scene. */
+    private void drawOcclusion(Canvas c){
+        if(art.game.foreground.length==0||art.scene==null)return;
+        float w=heroWidth(),px=camera.x(actor.x),py=camera.y(actor.y),nx=w/camera.world.width(),ny=w/camera.world.height();
+        for(VillageMap.Foreground fg:art.game.foreground){
+            if(actor.y>=fg.frontY||actor.x+nx*.54f<fg.bounds.left||actor.x-nx*.54f>fg.bounds.right||
+               actor.y+ny*.1f<fg.bounds.top||actor.y-ny>fg.bounds.bottom)continue;
+            int restore=c.save();c.clipRect(px-w*.54f,py-w,px+w*.54f,py+w*.1f);
+            c.translate(camera.world.left,camera.world.top);c.scale(camera.world.width(),camera.world.height());
+            c.clipPath(fg.outline);pen.setColor(0xffffffff);c.drawBitmap(art.scene,null,unitPlate,pen);c.restoreToCount(restore);
+        }
+    }
+    @Override protected void onDraw(Canvas c){super.onDraw(c);drawWorld(c,seconds,reduced());}
+    /** Public capture hook uses exactly the runtime scene. Test captures may step the same clock. */
     public void renderFrame(Canvas c,float t,boolean still){
+        if(!still&&t>seconds&&!running){for(float left=Math.min(t-seconds,40);left>.0001f;){float d=Math.min(.1f,left);advance(d);left-=d;}}
+        drawWorld(c,t,still);
+    }
+    private void drawWorld(Canvas c,float t,boolean still){
         int w=getWidth()>0?getWidth():c.getWidth(),h=getHeight()>0?getHeight():c.getHeight();if(w<1||h<1)return;
-        camera(w,h);int save=c.save();c.clipRect(0,0,w,h);c.drawColor(art.theme==VillageTheme.C?0xff273e55:art.theme.paper);
-        c.clipRect(scene);pen.setColor(0xffffffff);if(art.scene!=null)c.drawBitmap(art.scene,null,scene,pen);
-        position(still?0:t,still);boolean drawn=false;
-        for(VillageArt.Item p:art.items)if(p.shown(stage,decos)){
-            if(!drawn&&y(p.y)>hero.y){resident(c);drawn=true;}item(c,p);
+        camera.update(w,h);int save=c.save();c.clipRect(0,0,w,h);c.drawColor(art.theme==VillageTheme.C?0xff263e56:art.theme.paper);
+        c.clipRect(camera.world);pen.setColor(0xffffffff);
+        if(art.scene!=null)c.drawBitmap(art.scene,null,camera.world,pen);
+        if(!still)for(int i=0;i<art.game.ambient.length;i++){
+            VillageMap.Wisp fx=art.game.ambient[i];ink.wisp(c,fx.type,camera.x(fx.x),camera.y(fx.y),camera.world.width()*.14f,t,i);
         }
-        if(!drawn)resident(c);
+        if((actor.walking()||seconds<markUntil)&&!selected.isEmpty()&&!"cat".equals(selected)){
+            ink.destination(c,camera.x(markX),camera.y(markY),density,t,still);
+        }
+        String below=art.game.underFeet(actor.x,actor.y);
+        if(below!=null)for(VillageArt.Item p:art.items)if(p.id.equals(below)&&p.shown(stage,decos))item(c,p);
+        boolean drawn=false;
+        for(VillageArt.Item p:art.items)if(p.shown(stage,decos)&&!p.id.equals(below)){
+            if(!drawn&&p.y>actor.y){resident(c,still);drawOcclusion(c);drawn=true;}item(c,p);
+        }
+        if(!drawn){resident(c,still);drawOcclusion(c);}
+        if(!selected.isEmpty()&&available(selected)&&seconds-placeAt<1.1f)
+            ink.selection(c,camera.x(landmarkX),camera.y(landmarkY),density,seconds-placeAt,still);
         c.restoreToCount(save);
-        if(selected>=0){
-            float cx=hero.x,base=hero.y-hero.width*.88f;
-            if(selected==1){cx=x(art.starterX);base=y(art.starterY);}
-            for(VillageArt.Item p:art.items)if(selected>=2&&p.level==selected){itemBounds(p);cx=dest.centerX();base=dest.top;}
-            float dp=getResources().getDisplayMetrics().density;
-            pen.setTypeface(Typeface.create("sans-serif-medium",0));pen.setTextSize(13*getResources().getDisplayMetrics().scaledDensity);
-            String label=place(selected);float sw=Math.min(w-8*dp,pen.measureText(label)+22*dp);
-            cx=Math.max(sw*.5f+4*dp,Math.min(w-sw*.5f-4*dp,cx));base=Math.max(33*dp,Math.min(h,base));
-            pen.setColor(art.theme.paper);c.drawRoundRect(cx-sw*.5f,base-29*dp,cx+sw*.5f,base,12*dp,12*dp,pen);
-            pen.setColor(art.theme.ink);pen.setTextAlign(Paint.Align.CENTER);c.drawText(label,cx,base-9*dp,pen);pen.setTextAlign(Paint.Align.LEFT);
+        if(seconds<noticeUntil&&!notice.isEmpty()){
+            float x=camera.x(actor.x),y=camera.y(actor.y)-heroWidth()*.90f;
+            ink.speech(c,notice,w,h,x,y);
         }
     }
-    private void inspect(int i){selected=i;if(i==0)greet();announceForAccessibility(place(i));
-        removeCallbacks(dismissLabel);postDelayed(dismissLabel,2500);invalidate();}
+    private boolean hitBox(String id,float u,float v){
+        RectF r=art.game.hotspots.get(id);return r!=null&&r.contains(u,v);
+    }
+    private boolean pickProp(float sx,float sy,float u,float v,boolean front,String underFeet){
+        for(int i=art.items.length-1;i>=0;i--){
+            VillageArt.Item p=art.items[i];if(!p.shown(stage,decos))continue;
+            boolean overCat=p.y>actor.y&&!p.id.equals(underFeet);if(overCat!=front)continue;
+            if(hitBox(p.id,u,v)){visit(p.id);return true;}
+            itemBounds(p);if(!dest.contains(sx,sy))continue;
+            int px=Math.min(p.image.getWidth()-1,Math.max(0,(int)((sx-dest.left)*p.image.getWidth()/dest.width())));
+            int py=Math.min(p.image.getHeight()-1,Math.max(0,(int)((sy-dest.top)*p.image.getHeight()/dest.height())));
+            if((p.image.getPixel(px,py)>>>24)>30){visit(p.id);return true;}
+        }return false;
+    }
+    private void tap(float sx,float sy){
+        camera.update(getWidth(),getHeight());if(camera.world.isEmpty()||sx<0||sy<0||sx>getWidth()||sy>getHeight())return;
+        float u=camera.u(sx),v=camera.v(sy),x=camera.x(actor.x),y=camera.y(actor.y),w=heroWidth();
+        String deck=art.game.underFeet(actor.x,actor.y);if(pickProp(sx,sy,u,v,true,deck))return;
+        float pad=24*density;
+        if(Math.abs(sx-x)<=Math.max(w*.52f,pad)&&sy>=Math.min(y-w*.90f,y-w*.36f-pad)&&sy<=Math.max(y+w*.04f,y-w*.36f+pad)){
+            greetToward(sx<x);return;
+        }
+        if(pickProp(sx,sy,u,v,false,deck))return;
+        boolean starter=art.game.hotspots.containsKey("starter")?hitBox("starter",u,v):
+            Math.abs(u-art.starterX)<.19f&&Math.abs(v-art.starterY)<.13f;
+        if(starter){visit("starter");return;}
+        if(!camera.world.contains(sx,sy))return;
+        VillagePaths.Snap near=actor.map.snap(u,v);
+        if(near.distance<=Math.max(.095f,26*density/camera.world.width())){ground(near);return;}
+        // An unreachable pond is not a navigation target. A visible cue explains that the path is walkable.
+        pauseRoam();speak("발밑의 길을 톡 눌러 봐.",false);
+    }
+    @Override public boolean performClick(){super.performClick();greetCat();return true;}
+    @Override public boolean onTouchEvent(MotionEvent e){
+        if(!isEnabled())return false;
+        int a=e.getActionMasked();float x=e.getX(),y=e.getY();
+        switch(a){
+        case MotionEvent.ACTION_DOWN:
+            gesture=true;drag=false;pinched=false;downX=lastX=x;downY=lastY=y;
+            if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);return true;
+        case MotionEvent.ACTION_POINTER_DOWN:
+            if(e.getPointerCount()>=2){pinched=drag=true;follow=false;span=span(e);midX=(x+e.getX(1))*.5f;midY=(y+e.getY(1))*.5f;}return true;
+        case MotionEvent.ACTION_MOVE:
+            if(!gesture)return false;
+            if(e.getPointerCount()>=2){
+                float sp=span(e),mx=(x+e.getX(1))*.5f,my=(y+e.getY(1))*.5f;
+                if(span>1&&sp>1){camera.zoomAt(sp/span,midX,midY);camera.pan(mx-midX,my-midY);}
+                span=sp;midX=mx;midY=my;updateMode();invalidate();
+            }else if(!pinched){
+                if(!drag&&Math.hypot(x-downX,y-downY)>slop){drag=true;follow=false;}
+                if(drag){camera.pan(x-lastX,y-lastY);invalidate();}
+                lastX=x;lastY=y;
+            }return true;
+        case MotionEvent.ACTION_POINTER_UP:pinched=drag=true;return true;
+        case MotionEvent.ACTION_UP:
+            if(gesture&&!drag&&!pinched&&Math.hypot(x-downX,y-downY)<=slop){super.performClick();tap(x,y);}
+            // fall through
+        case MotionEvent.ACTION_CANCEL:
+            gesture=false;if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;
+        default:return true;}
+    }
+    private static float span(MotionEvent e){return (float)Math.hypot(e.getX(1)-e.getX(),e.getY(1)-e.getY());}
     @Override public AccessibilityNodeInfo createAccessibilityNodeInfo(){
         AccessibilityNodeInfo info=super.createAccessibilityNodeInfo();
-        for(int i=1;i<=stage;i++)info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+i,place(i)+" 살펴보기"));return info;
+        for(int i=1;i<PLACE_IDS.length;i++)if(available(PLACE_IDS[i]))
+            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+i,title(PLACE_IDS[i])+" 살펴보기"));
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+20,"마을 전체와 가까이 보기 전환"));return info;
     }
     @Override public boolean performAccessibilityAction(int action,Bundle b){
-        int i=action-ACTION_BASE;if(i>=1&&i<=stage){inspect(i);return true;}return super.performAccessibilityAction(action,b);
-    }
-    @Override public boolean onTouchEvent(MotionEvent e){
-        if(e.getActionMasked()==MotionEvent.ACTION_UP){fromTouch=true;tx=e.getX();ty=e.getY();}
-        else if(e.getActionMasked()==MotionEvent.ACTION_CANCEL)fromTouch=false;return super.onTouchEvent(e);
-    }
-    @Override public boolean performClick(){
-        int hit=0;if(fromTouch){fromTouch=false;camera(getWidth(),getHeight());position(seconds,reduced());
-            if(Math.abs(tx-hero.x)>hero.width*.52f||ty<hero.y-hero.width||ty>hero.y+hero.width*.12f){
-                hit=-1;for(VillageArt.Item p:art.items)if(p.level>0&&p.shown(stage,decos)){itemBounds(p);if(dest.contains(tx,ty))hit=p.level;}
-                if(hit<0&&Math.abs(tx-x(art.starterX))<scene.width()*.19f&&Math.abs(ty-y(art.starterY))<scene.height()*.12f)hit=1;
-                if(hit<0)return false;}}
-        super.performClick();inspect(hit);return true;
+        int i=action-ACTION_BASE;if(i>=1&&i<PLACE_IDS.length&&available(PLACE_IDS[i])){visit(PLACE_IDS[i]);return true;}
+        if(i==20){toggleOverview();return true;}
+        return super.performAccessibilityAction(action,b);
     }
 }

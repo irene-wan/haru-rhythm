@@ -43,7 +43,7 @@ final class HomeUi {
         return t;
     }
     TextView title(String s,int size){
-        TextView t=text(s,size,INK,true);t.setLetterSpacing(-.035f);t.setLineSpacing(dp(1),1f);return t;
+        TextView t=text(s,size,INK,true);HaruTypography.apply(t,size+3);t.setLineSpacing(dp(1),1f);return t;
     }
     TextView button(String s,int fill,int ink,Runnable run){
         TextView t=text(s,15,ink,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));pad(t,12,6);

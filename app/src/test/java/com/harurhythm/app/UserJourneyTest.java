@@ -37,7 +37,7 @@ public class UserJourneyTest {
     @Test public void mainAndQuickPanels() throws Exception {
         Context c=RuntimeEnvironment.getApplication();
         MainActivity main=Robolectric.buildActivity(MainActivity.class).setup().get();
-        onscreen(main,"구름이의 창가");
+        onscreen(main,"구름이에게 인사");
         tap(main,"마음 기록하기");
         Intent requested=Shadows.shadowOf(main).getNextStartedActivity();
         assertEquals("MOOD",requested.getStringExtra("type"));

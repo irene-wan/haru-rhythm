@@ -35,7 +35,9 @@ public class QuickLetterJourneyTest {
     }
     private static View view(QuickLogActivity a,Match m){return find(a.getWindow().getDecorView(),m);}
     private static View text(QuickLogActivity a,String s){return view(a,v->v instanceof TextView&&((TextView)v).getText().toString().startsWith(s));}
-    private static void tap(QuickLogActivity a,String s){View v=text(a,s);assertNotNull(s,v);assertTrue(v.performClick());}
+    private static void tap(QuickLogActivity a,String s){
+        View v=view(a,w->w.isClickable()&&w instanceof TextView&&((TextView)w).getText().toString().startsWith(s));assertNotNull(s,v);assertTrue(s,v.performClick());
+    }
     private static void desc(QuickLogActivity a,String prefix){
         View v=view(a,w->w.getContentDescription()!=null&&w.getContentDescription().toString().startsWith(prefix));assertNotNull(prefix,v);assertTrue(v.performClick());
     }
@@ -52,7 +54,7 @@ public class QuickLetterJourneyTest {
     }
     @Test public void stepAndChosenAnswersSurviveRecreationAndBack()throws Exception{
         ActivityController<QuickLogActivity> c=open("MOOD",date);QuickLogActivity a=c.get();tap(a,"2   ");tap(a,"5   ");
-        a=c.recreate().get();assertNotNull(text(a,"오늘 즐거움은"));tap(a,"이전 질문");tap(a,"3   ");tap(a,"4   ");
+        a=c.recreate().get();assertNotNull(text(a,"오늘 흥미와 즐거움은"));tap(a,"이전 질문");tap(a,"3   ");tap(a,"4   ");
         JSONObject d=Store.getDay(context,date);assertEquals(2,d.getInt("mood"));assertEquals(3,d.getInt("energy"));assertEquals(4,d.getInt("pleasure"));
     }
     @Test public void closeNeverWritesPartialMood(){

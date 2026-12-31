@@ -55,14 +55,12 @@ final class QuickPaper {
     Button quiet(String s,Runnable r){return button(s,PAPER,SOFT,false,r);}
     void hero(LinearLayout parent,String topic,String question,String subtitle,int tone){
         LinearLayout pair=row();pair.setGravity(Gravity.CENTER_VERTICAL);pair.setBaselineAligned(false);
-        pair.setBackground(surface(tone,19,false));pad(pair,12,13);
-        ImageView portrait=new ImageView(a);int rid=a.getResources().getIdentifier("haru_cat_portrait","drawable",a.getResources().getResourcePackageName(R.drawable.hr_sheet_cat));
-        portrait.setImageResource(rid==0?R.drawable.hr_sheet_cat:rid);
-        portrait.setScaleType(ImageView.ScaleType.FIT_CENTER);portrait.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int side=large()||narrow()?46:64;
+        pair.setBackground(new LetterBorder(tone,18,true));pad(pair,10,8);
+        GureumPortraitView portrait=new GureumPortraitView(a);
+        int side=large()||narrow()?52:82;
         pair.addView(portrait,new LinearLayout.LayoutParams(dp(side),dp(side)));
         LinearLayout words=col();TextView small=text(topic,12,tone==LILAC?MAUVE:MOSS,true);words.addView(small);
-        TextView title=text(question,large()?18:21,INK,true);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        TextView title=text(question,large()?18:21,INK,true);HaruTypography.apply(title,large()?21:24);title.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         words.addView(title);weighted(pair,words,9);add(parent,pair,0);
         if(subtitle!=null&&!subtitle.isEmpty())add(parent,text(subtitle,14,SOFT,false),8);
@@ -73,7 +71,7 @@ final class QuickPaper {
         for(int i=0;i<3;i++){
             int tone=i==current?LILAC:i<current?INSET:PAPER;
             TextView tab=text((i+1)+"  "+names[i],13,i==current?MAUVE:SOFT,i<=current);
-            tab.setGravity(Gravity.CENTER);tab.setBackground(surface(tone,8,i==current));pad(tab,2,5);
+            tab.setGravity(Gravity.CENTER);tab.setBackground(new LetterBorder(tone,8,i==current));pad(tab,2,5);
             weighted(track,tab,i==0?0:4);
         }
         add(parent,track,10);
@@ -82,9 +80,35 @@ final class QuickPaper {
         String ds=LocalDate.parse(date).format(DateTimeFormatter.ofPattern("M월 d일 E요일",Locale.KOREAN));
         return text(ds+"  ·  "+section,13,MOSS,true);
     }
+    /** Quiet comic-letter border: flat ink, generous corners, short stamp detailing. */
+    private final class LetterBorder extends Drawable {
+        final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF outer=new RectF();
+        final int fill,radius;
+        final boolean strong;
+        LetterBorder(int fill,int radius,boolean strong){this.fill=fill;this.radius=radius;this.strong=strong;}
+        @Override public void draw(Canvas c){
+            outer.set(getBounds());outer.inset(dp(1),dp(1));
+            float rad=dp(radius);
+            pen.setStyle(Paint.Style.FILL);pen.setColor(fill);c.drawRoundRect(outer,rad,rad,pen);
+            pen.setStyle(Paint.Style.STROKE);pen.setStrokeJoin(Paint.Join.ROUND);pen.setStrokeWidth(dp(1));
+            pen.setColor(strong?0xffb8b09b:EDGE);
+            c.drawRoundRect(outer,rad,rad,pen);
+            // Postage-fold detail sits in the top trailing margin; no semantic meaning.
+            if(strong&&radius>=18){
+                pen.setColor(0xffc5bbab);pen.setStrokeCap(Paint.Cap.ROUND);
+                float x=outer.right-dp(12), y=outer.top+dp(8);
+                c.drawLine(x-dp(4),y,x+dp(2),y+dp(3),pen);
+                c.drawLine(x-dp(6),y+dp(3),x,y+dp(6),pen);
+            }
+        }
+        @Override public void setAlpha(int alpha){pen.setAlpha(alpha);}
+        @Override public void setColorFilter(ColorFilter filter){pen.setColorFilter(filter);}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
     void mildTransition(View v){
         AccessibilityManager am=a.getSystemService(AccessibilityManager.class);
-        if(ValueAnimator.areAnimatorsEnabled()&&(am==null||!am.isTouchExplorationEnabled())){
+        if(a.getSharedPreferences("ui",android.content.Context.MODE_PRIVATE).getBoolean("scene_motion",true)&&ValueAnimator.areAnimatorsEnabled()&&(am==null||!am.isTouchExplorationEnabled())){
             v.setAlpha(.78f);v.animate().alpha(1f).setDuration(125).start();
         }
     }

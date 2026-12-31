@@ -32,7 +32,7 @@ public class QuickLogActivity extends Activity {
     private final String[] keys={"mood","energy","pleasure"};
     private final int[] answers={-1,-1,-1};
     private static final String[] TOPICS={"기분","에너지","흥미와 즐거움"};
-    private static final String[] QUESTIONS={"지금 마음은 어때요?","지금 기운은 어느 정도예요?","오늘 즐거움은 어땠어요?"};
+    private static final String[] QUESTIONS={"지금 마음은 어때?","지금 기운은 어때?","오늘 흥미와 즐거움은 어땠어?"};
     private static final String[][] CHOICES={{"많이 가라앉음","조금 가라앉음","평소처럼","조금 들뜸","많이 들뜸"},
         {"아주 낮음","조금 낮음","평소처럼","조금 높음","아주 높음"},{"거의 없었음","조금 적었음","평소처럼","조금 많았음","아주 많았음"}};
     private int step,bedH=-1,bedM,wakeH=-1,wakeM,sleep=-1,walk=-1,sun=-1,pickerH,pickerM;
@@ -148,25 +148,23 @@ public class QuickLogActivity extends Activity {
         if(memoInput!=null&&memoInput.hasFocus()){InputMethodManager im=getSystemService(InputMethodManager.class);if(im!=null)im.showSoftInput(memoInput,InputMethodManager.SHOW_IMPLICIT);}
     });}}
     private void moodPanel(){
-        int k=step;u.hero(page,"구름이의 질문   "+(k+1)+" / 3",QUESTIONS[k],null,QuickPaper.LILAC);
-        u.stepTrack(page,k);
-        LinearLayout labelRow=u.row();u.weighted(labelRow,u.text(TOPICS[k],13,QuickPaper.MAUVE,true),0);
-        labelRow.addView(u.text(k==2?"선택하면 저장":"하나만 골라요",13,QuickPaper.SOFT,false));
-        u.add(page,labelRow,9);
+        int k=step;
+        // One question and its position, not three repeated topic labels and a fake tab bar.
+        u.hero(page,(k+1)+" / 3",QUESTIONS[k],null,QuickPaper.LILAC);
         LinearLayout list=u.col();list.setBackground(u.surface(QuickPaper.MILK,16,true));list.setClipToOutline(true);
         int existing=initial.optInt(keys[k],-1), selected=answers[k]>0?answers[k]:answers[k]==0?-1:existing;
         for(int n=1;n<=5;n++){
             final int score=n;boolean active=n==selected;
             String label=n+"   "+CHOICES[k][n-1]+(active?"    ✓":"");
             Button b=u.button(label,active?QuickPaper.LILAC:Color.TRANSPARENT,QuickPaper.INK,false,()->answer(score));
-            SpannableString sp=new SpannableString(label);sp.setSpan(new TypefaceSpan("monospace"),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            SpannableString sp=new SpannableString(label);sp.setSpan(new android.text.style.RelativeSizeSpan(.84f),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             sp.setSpan(new ForegroundColorSpan(QuickPaper.MAUVE),0,1,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);b.setText(sp);
             b.setSelected(active);b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.pad(b,16,5);
             b.setBackground(u.ripple(active?QuickPaper.LILAC:Color.TRANSPARENT,0,false));
             b.setContentDescription(TOPICS[k]+", "+n+"점, "+CHOICES[k][n-1]+(active?", 선택됨":""));
             if(n>1)u.separator(list,0);u.add(list,b,0);
         }
-        u.add(page,list,6);
+        u.add(page,list,10);
         LinearLayout foot=u.row();
         if(k>0)u.weighted(foot,u.quiet("이전 질문",()->{step--;render(true);}),0);
         u.weighted(foot,u.quiet(existing>0?"기존 답 유지":"건너뛰기",()->answer(0)),k>0?4:0);
@@ -182,7 +180,7 @@ public class QuickLogActivity extends Activity {
     private void saveChosenAnswers(){
         JSONObject p=new JSONObject();int count=0;for(int n=0;n<3;n++)if(answers[n]>0){put(p,keys[n],answers[n]);count++;}
         if(count==0){toast("기존 기록은 그대로예요.");finish();return;}
-        savePatch(p,count==3?"오늘의 마음 편지를 남겼어요.":"고른 답만 기록했어요.");
+        savePatch(p,count==3?"구름이가 오늘 마음을 기록했어요.":"고른 답만 기록했어요.");
     }
     private JSONObject med(JSONObject d){
         if(d==null||id==null)return null;JSONArray rows=d.optJSONArray("meds");if(rows==null)return null;

@@ -56,7 +56,7 @@ final class QuickPaper {
     void hero(LinearLayout parent,String topic,String question,String subtitle,int tone){
         LinearLayout pair=row();pair.setGravity(Gravity.CENTER_VERTICAL);pair.setBaselineAligned(false);
         pair.setBackground(new LetterBorder(tone,18,true));pad(pair,10,8);
-        GureumPortraitView portrait=new GureumPortraitView(a);
+        BrushTailPortraitView portrait=new BrushTailPortraitView(a);
         int side=large()||narrow()?52:82;
         pair.addView(portrait,new LinearLayout.LayoutParams(dp(side),dp(side)));
         LinearLayout words=col();TextView small=text(topic,12,tone==LILAC?MAUVE:MOSS,true);words.addView(small);

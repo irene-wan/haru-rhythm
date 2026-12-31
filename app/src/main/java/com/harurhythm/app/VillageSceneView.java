@@ -27,6 +27,9 @@ public final class VillageSceneView extends View {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.DITHER_FLAG);
     private final Path q=new Path();
     private final Rect visible=new Rect();
+    private final VillageCatRenderer cats;
+    private final BrushTailActor.Pose hero=new BrushTailActor.Pose(),other=new BrushTailActor.Pose();
+    private float heroTimeAtHello;
     private AccessibilityManager accessibility;
     private SharedPreferences prefs;
     private boolean ready,running,dusk;
@@ -47,6 +50,7 @@ public final class VillageSceneView extends View {
     private final SharedPreferences.OnSharedPreferenceChangeListener motionWatcher=(s,k)->{if("scene_motion".equals(k)){refresh();invalidate();}};
     public VillageSceneView(Context context){
         super(context);
+        cats=VillageCatRenderer.body(context);
         prefs=context.getSharedPreferences("ui",Context.MODE_PRIVATE);
         accessibility=context.getSystemService(AccessibilityManager.class);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -65,7 +69,18 @@ public final class VillageSceneView extends View {
             ((d&1)!=0?", 꽃 화단":"")+((d&2)!=0?", 등불":"")+((d&4)!=0?", 벤치":"")+". 고양이에게 인사하기");
         invalidate();
     }
-    public void greet(){helloAt=seconds;invalidate();}
+    public void greet(){
+        if(!reducing() && (helloAt<0||seconds-helloAt>=HELLO_SECONDS)){
+            heroTimeAtHello=heroTime(seconds);helloAt=seconds;
+        }
+        invalidate();
+    }
+    private static final float HELLO_SECONDS=1.1f;
+    // Freeze the resident on its actual tile for the greeting. On return the actor clock
+    // continues from that tile rather than teleporting to catch up with the scenery.
+    private float heroTime(float t){
+        return helloAt<0 || t<helloAt ? t : heroTimeAtHello+Math.max(0,t-helloAt-HELLO_SECONDS);
+    }
     private boolean reducing(){
         return !prefs.getBoolean("scene_motion",true)||!ValueAnimator.areAnimatorsEnabled()
             ||(accessibility!=null&&accessibility.isTouchExplorationEnabled());
@@ -146,9 +161,6 @@ public final class VillageSceneView extends View {
         else{flagstone(c,298,277,4.8f,2.5f);flagstone(c,312,280,4,2.1f);flagstone(c,326,277,4.5f,2.4f);}
         if(stage>=6){s(c,205,327,.94f);readingNook(c);c.restore();}
         if(stage>=7){s(c,85,331,.89f);market(c);c.restore();}
-        if((decos&1)!=0)flowerbox(c,123,263);
-        if((decos&2)!=0)lantern(c,240,238,1);
-        if((decos&4)!=0)bench(c,211,246,.8f);
         // Front framing comes in only from the edges to keep quiet touch space in the center.
         roundTree(c,-10,307,1.12f,4);pine(c,13,277,.72f,2);pine(c,365,307,1.1f,3);
         pine(c,343,329,.76f,2);roundTree(c,-6,393,1.27f,3);pine(c,23,411,.91f,3);
@@ -373,7 +385,7 @@ public final class VillageSceneView extends View {
     private float zoom(int w,int h){return Math.min(w/(float)W,h/385f);}
     private float left(int w,float zoom){return (w-W*zoom)/2f;}
     private float top(int h,float zoom){return h*.50f-242f*zoom;}
-    private static final String[] PLACES={"고양이 주민","시냇가 찻집","들꽃밭","우편 오두막","나무다리","유리 온실","연못 독서터","마을 장터"};
+    private static final String[] PLACES={"꼬리붓","시냇가 찻집","들꽃밭","우편 오두막","나무다리","유리 온실","연못 독서터","마을 장터"};
     // Native accessibility custom actions mirror the small physical scene locations; no tiny controls are required.
     private static final int ACTION_BASE=0x014d7200;
     private static final float[] PLACE_X={0,145,77,233,312,83,205,85}, PLACE_Y={0,174,244,128,275,144,314,319};
@@ -381,8 +393,6 @@ public final class VillageSceneView extends View {
     private long labelUntil;
     private float tapX,tapY;
     private boolean touchActivation;
-    private float primaryX(float t){return 169+17f*(1-wave(1.570796f+t*.18f));}
-    private float primaryY(float t){return 246+2*wave(t*.23f);}
     private void inspect(int index){
         selected=index;labelUntil=SystemClock.uptimeMillis()+2500;
         if(index==0)greet();
@@ -411,8 +421,9 @@ public final class VillageSceneView extends View {
     @Override public boolean performClick(){
         int chosen=0;
         if(touchActivation){touchActivation=false;float nearest=Float.MAX_VALUE,t=reducing()?0:seconds;
-            for(int i=0;i<=stage;i++){float x=i==0?primaryX(t):PLACE_X[i],y=i==0?primaryY(t)-8:PLACE_Y[i];
-                float ax=i==1?46:i==0?24:25,ay=i==1?35:23;
+            BrushTailActor.sample(hero,0,heroTime(t),reducing());
+            for(int i=0;i<=stage;i++){float x=i==0?hero.x:PLACE_X[i],y=i==0?hero.y-14:PLACE_Y[i];
+                float ax=i==1?46:i==0?32:25,ay=i==1?35:i==0?27:23;
                 float dx=(tapX-x)/ax,dy=(tapY-y)/ay,dist=dx*dx+dy*dy;
                 if(dist<=1&&dist<nearest){nearest=dist;chosen=i;}}
             // Grass outside a location isn't an invisible button that opens a health form.
@@ -438,17 +449,27 @@ public final class VillageSceneView extends View {
             pine(c,-146-i*40,326,.9f,2);pine(c,503+i*40,338,1.1f,2);}
         c.save();c.translate(-150,-105);c.drawPicture(ground);c.restore();
         atmosphere(c,t);
-        float px=primaryX(t),py=primaryY(t);
-        boolean greet=(!reducedMotion&&elapsed>=helloAt&&elapsed-helloAt<1.1f);
-        resident(c,px,py,39,t,0,wave(t*.18f)<0,Math.abs(wave(t*.18f))>.28f&&!greet,reducedMotion);
-        if(stage>=6)resident(c,213+11*wave(.15f*t),336+1.6f*wave(.22f*t),27,t+2,1,wave(.15f*t+1.57f)<0,Math.abs(wave(.15f*t+1.57f))>.58f,reducedMotion);
-        if(stage>=7)resident(c,88+8*wave(.20f*t+.4f),343,26,t+5,2,wave(.20f*t+1.97f)<0,Math.abs(wave(.2f*t+1.97f))>.5f,reducedMotion);
-        if(greet){float pulse=wave((elapsed-helloAt)*2.85f);line(c,0xffa68458,1.12f,px+18,py-21,px+20+pulse,py-23-pulse);line(c,0xffa68458,.95f,px+21,py-18,px+24+pulse,py-19);}
+        BrushTailActor.sample(hero,0,heroTime(t),reducedMotion);
+        float px=hero.x,py=hero.y;
+        boolean greet=!reducedMotion&&helloAt>=0&&t>=helloAt&&t-helloAt<HELLO_SECONDS;
+        if(greet)hero.cel=BrushTailActor.STAND;
+        // Fixed-camera painter order uses ground contact Y, not top of head/tail.
+        // Props with no intersecting resident path stay in the cached scenery.
+        if((decos&2)!=0)lantern(c,240,238,1);
+        if((decos&4)!=0)bench(c,211,246,.8f);
+        if((decos&1)!=0 && py>263)flowerbox(c,123,263);
+        resident(c,hero);
+        if((decos&1)!=0 && py<=263)flowerbox(c,123,263);
+        if(stage>=6){BrushTailActor.sample(other,1,t,reducedMotion);resident(c,other);}
+        if(stage>=7){BrushTailActor.sample(other,2,t,reducedMotion);resident(c,other);}
+        if(greet){float direction=hero.facesLeft?-1:1;float pulse=wave((elapsed-helloAt)*2.85f);
+            line(c,0xffa68458,1.12f,px+direction*21,py-31,px+direction*(23+pulse),py-33-pulse);
+            line(c,0xffa68458,.95f,px+direction*23,py-28,px+direction*(26+pulse),py-29);}
         // The extra land beyond the foreground at very tall heights belongs to the same grove.
         if(b>500){for(int i=0;i<9;i++){float yy=511+(i%2)*13;pine(c,-18+i*54,yy,.70f+.3f*random(i+20),2);}
             for(int j=0;505+j*38<b;j++)for(int i=0;i<8;i++)grass(c,i*51+13*wave(i+j),526+j*38,.8f,0);}
         if(selected>=0&&SystemClock.uptimeMillis()<labelUntil){
-            float x=selected==0?px:PLACE_X[selected],y=selected==0?py-31:PLACE_Y[selected]-32;
+            float x=selected==0?px:PLACE_X[selected],y=selected==0?py-48:PLACE_Y[selected]-32;
             String txt=PLACES[selected];
             p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));p.setTextSize(9.5f);
             float width=p.measureText(txt)+17;
@@ -457,9 +478,11 @@ public final class VillageSceneView extends View {
         }
         c.restore();
     }
-    private void resident(Canvas c,float x,float y,float width,float t,int variant,boolean left,boolean walking,boolean reduced){
-        c.save();if(left&&!reduced)c.scale(-1,1,x,y);
-        VillageCatRenderer.draw(c,p,x,y,width,t,variant,walking&&!reduced,reduced);c.restore();
+    private void resident(Canvas c,BrushTailActor.Pose a){
+        // One understated contact shadow on the ground, not baked into each cel's bounds.
+        float rx=a.width*(a.cel==BrushTailActor.SLEEP?.26f:.23f);
+        oval(c,tint(0x38708050,0x38667359),a.x,a.y+.6f,rx,Math.max(1.2f,a.width*.043f));
+        cats.draw(c,a.x,a.y,a.width,a.cel,a.facesLeft);
     }
     private static final float[] WATER_X={315,290,307,255,223}, WATER_Y={185,236,285,325,399}, TUFT_X={53,103,253,302,109}, TUFT_Y={205,347,191,317,282};
     private void atmosphere(Canvas c,float t){

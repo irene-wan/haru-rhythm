@@ -1,12 +1,3 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
-    <!-- Field-guide portrait: the same chestnut ear marking and three-quarter face as the village resident. -->
-    <group android:translateX="30" android:translateY="38" android:scaleX="1.25" android:scaleY="1.25">
-        <path android:fillColor="#FFEFD7" android:strokeColor="#604F49" android:strokeWidth="1.7" android:strokeLineJoin="round" android:pathData="M-16,-6 Q-20,-14 -19,-23 Q-18.5,-26 -16,-24.8 Q-10,-22 -5.9,-17.8 Q0.6,-19.6 5.3,-17.8 Q10.8,-24.5 15.4,-25.9 Q18,-26.4 18.5,-23.3 Q20,-18 18,-10.7 Q22.8,-4.6 22.5,0.8 Q22.8,5.6 19.3,7.7 Q15.8,13 7.6,14 Q-2.5,16.1 -11.8,10.2 Q-18,6.1 -19,1 Q-20.2,-3.3 -16,-6Z"/>
-        <path android:fillColor="#CE916D" android:pathData="M-17.4,-22.9 Q-13,-21.8 -7.1,-16.4 Q-5.4,-13.7 -8.2,-11.7 Q-12.5,-9.3 -15.8,-6.1 Q-13.7,-10.1 -16,-13.2 Q-18,-18.2 -17.4,-22.9Z"/>
-        <path android:fillColor="#E5A9A0" android:pathData="M11.4,-17.2 Q13.6,-21.2 16,-22 Q17.2,-18.3 16.4,-14.6Z"/>
-        <path android:fillColor="#403A38" android:pathData="M-0.7,-5.4 a1.55,2.2 0,1 0,0,4.4 a1.55,2.2 0,1 0,0,-4.4Z M14.3,-6 a1.25,2.2 0,1 0,0,4.4 a1.25,2.2 0,1 0,0,-4.4Z"/>
-        <path android:fillColor="#604F49" android:pathData="M8,0.3 Q9.5,0.05 11,0.2 Q11.3,1.1 9.8,2.1 Q9.25,2.4 8.05,0.95Z"/>
-        <path android:fillColor="#00000000" android:strokeColor="#604F49" android:strokeWidth="0.9" android:strokeLineCap="round" android:pathData="M-8.3,2.1 Q-11,1.5 -13.5,1.9 M-8.2,4.3 Q-10.5,4.8 -12.1,5.8"/>
-    </group>
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/brush_tail_icon" android:gravity="fill"
+    android:filter="true" android:antialias="true" />

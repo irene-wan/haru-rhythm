@@ -6,7 +6,6 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Paint;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
@@ -114,9 +113,9 @@ public class AlarmReceiver extends BroadcastReceiver {
         nm.createNotificationChannel(ch);
     }
     private static Bitmap portrait(Context c) {
-        // Android notification thumbnails are static; the in-app record sheet animates the rig.
+        // Android notification thumbnails are static; the in-app record sheet blinks using the matching art.
         Bitmap icon=Bitmap.createBitmap(144,144,Bitmap.Config.ARGB_8888);
-        VillageCatRenderer.drawPortrait(new Canvas(icon),new Paint(Paint.ANTI_ALIAS_FLAG),72f,72f,136f,0f,true);
+        VillageCatRenderer.portrait(c).drawPortrait(new Canvas(icon),72f,72f,136f,0f,true);
         return icon;
     }
     static boolean show(Context c,Schedule s,String date) {

@@ -24,12 +24,12 @@ public class QuickLetterScreensTest {
         Context c=RuntimeEnvironment.getApplication();
         SharedPreferences prefs=c.getSharedPreferences("ui",Context.MODE_PRIVATE);
         prefs.edit().putBoolean("scene_motion",true).commit();
-        GureumPortraitView portrait=new GureumPortraitView(c);
+        BrushTailPortraitView portrait=new BrushTailPortraitView(c);
         portrait.measure(View.MeasureSpec.makeMeasureSpec(164,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(164,View.MeasureSpec.EXACTLY));
         portrait.layout(0,0,164,164);
         Bitmap initial=drawPortrait(portrait);boolean motion=false;
-        for(int i=0;i<4;i++){
-            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(630));
+        for(int i=0;i<44&&!motion;i++){
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(100));
             Bitmap next=drawPortrait(portrait);motion|=!initial.sameAs(next);next.recycle();
         }
         initial.recycle();assertTrue("portrait must visibly animate over time",motion);

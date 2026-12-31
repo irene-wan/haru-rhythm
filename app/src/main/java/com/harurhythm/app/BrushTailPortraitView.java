@@ -16,9 +16,9 @@ import android.view.accessibility.AccessibilityManager;
  * Live character, rendered as an actual small 2D ink-and-paper postage stamp.
  * The same pose loop is independent of the answer, and stops when it cannot be seen.
  */
-final class GureumPortraitView extends View {
+final class BrushTailPortraitView extends View {
     private final Paint framePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint catPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final VillageCatRenderer resident;
     private final Rect visibleRect=new Rect();
     private final RectF frameRect=new RectF();
     private final Path stamp=new Path();
@@ -32,15 +32,20 @@ final class GureumPortraitView extends View {
             tickerOn=false;
             if(canAnimate()){
                 invalidate();
-                tickerOn=true;postDelayed(this,42L);
+                tickerOn=true;postDelayed(this,nextChange());
             }
         }
     };
 
-    GureumPortraitView(Context c){
-        super(c);setFocusable(false);setClickable(false);
+    BrushTailPortraitView(Context c){
+        super(c);resident=VillageCatRenderer.portrait(c);setFocusable(false);setClickable(false);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         setContentDescription(null);
+    }
+    // Only two drawn portrait cels. Schedule the next actual blink edge, not a 24 fps ticker.
+    private long nextChange(){
+        long p=(SystemClock.uptimeMillis()-born+phase)%4250L;
+        return p<1900?1900-p:p<2100?2100-p:4250-p+1900;
     }
     private float density(){return getResources().getDisplayMetrics().density;}
     private boolean reduceMotion(){
@@ -55,7 +60,7 @@ final class GureumPortraitView extends View {
     private void stopTicker(){if(tickerOn){removeCallbacks(tick);tickerOn=false;}}
     private void updateTicker(){
         if(canAnimate()){
-            if(!tickerOn){tickerOn=true;postDelayed(tick,42L);invalidate();}
+            if(!tickerOn){tickerOn=true;postDelayed(tick,nextChange());invalidate();}
         }else{stopTicker();invalidate();}
     }
     @Override protected void onAttachedToWindow(){
@@ -109,9 +114,8 @@ final class GureumPortraitView extends View {
         float pad=size*.10f;
         frameRect.set(l+pad,t+pad,r-pad,b-pad);
         framePaint.setColor(0xffddd7be);c.drawRoundRect(frameRect,tooth,tooth,framePaint);
-        // Flat calm palette; the shared renderer is responsible for genuine eye/body motion.
+        // The same B portrait is used on the sheet and in Android notifications.
         boolean still=reduceMotion();float elapsed=still?0f:((SystemClock.uptimeMillis()-born+phase)/1000f);
-        catPaint.reset();catPaint.setAntiAlias(true);
-        VillageCatRenderer.drawPortrait(c,catPaint,cx,cy,size*.86f,elapsed,still);
+        resident.drawPortrait(c,cx,cy,size*.78f,elapsed,still);
     }
 }

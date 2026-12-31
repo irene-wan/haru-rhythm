@@ -1,0 +1,46 @@
+{
+  "format": "haru-rhythm-sprite-atlas-v1",
+  "image": "brush_tail.png",
+  "cellWidth": 256,
+  "cellHeight": 256,
+  "columns": 4,
+  "rows": 3,
+  "bodyPivotX": 128,
+  "footBaselineY": 228,
+  "direction": "right",
+  "states": {
+    "idle": [
+      0
+    ],
+    "walk": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "sniff": [
+      9
+    ],
+    "sleep": [
+      10
+    ],
+    "sit": [
+      11
+    ]
+  },
+  "walkFps": 8,
+  "portrait": {
+    "image": "brush_tail_portrait.png",
+    "columns": 2,
+    "rows": 1,
+    "cellWidth": 256,
+    "cellHeight": 256,
+    "open": 0,
+    "blink": 1
+  },
+  "provenance": "Original art based on selected B concept, ImageGen reference-guided production cels. Not extracted from commercial game."
+}

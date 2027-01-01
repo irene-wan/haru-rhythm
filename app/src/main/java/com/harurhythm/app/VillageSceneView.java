@@ -38,6 +38,9 @@ public final class VillageSceneView extends View {
     private boolean gesture,drag,pinched,ready,running,follow;
     private String selected="",notice="",arrival="";
     private int stage=1,decos,walkCount,cycle;
+    private boolean waterReply;private float waterX,waterY,waterAt;
+    private final Runnable clearWater=()->{waterReply=false;invalidate();};
+    private void resetWater(){removeCallbacks(clearWater);waterReply=false;}
     private long last;
     private final Runnable clearStatic=()->{notice="";markUntil=0;invalidate();};
     private final Runnable tick=new Runnable(){public void run(){
@@ -45,8 +48,8 @@ public final class VillageSceneView extends View {
         long now=SystemClock.uptimeMillis();float dt=Math.max(0,Math.min(120,now-last))*.001f;last=now;
         advance(dt);invalidate();postDelayed(this,FRAME_MS);
     }};
-    private final SharedPreferences.OnSharedPreferenceChangeListener watcher=(s,k)->{if("scene_motion".equals(k)){refresh();invalidate();}};
-    private final AccessibilityManager.TouchExplorationStateChangeListener accessWatcher=enabled->{refresh();invalidate();};
+    private final SharedPreferences.OnSharedPreferenceChangeListener watcher=(s,k)->{if("scene_motion".equals(k)){resetWater();refresh();invalidate();}};
+    private final AccessibilityManager.TouchExplorationStateChangeListener accessWatcher=enabled->{resetWater();refresh();invalidate();};
     public VillageSceneView(Context c){this(c,VillageTheme.current(c));}
     VillageSceneView(Context c,VillageTheme theme){
         super(c);prefs=c.getSharedPreferences("ui",Context.MODE_PRIVATE);access=c.getSystemService(AccessibilityManager.class);
@@ -62,7 +65,7 @@ public final class VillageSceneView extends View {
         actor=new VillageWalk(art.game.makeGraph(),art.game.start);actor.map.stage=stage;
         actor.left=art.courtyard;
         follow=false;gesture=false;drag=false;pinched=false;selected="";arrival="";notice="";
-        markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+10;walkCount=0;
+        markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+10;walkCount=0;resetWater();
         clearChip();
     }
     boolean isCourtyard(){return art.courtyard;}
@@ -100,7 +103,7 @@ public final class VillageSceneView extends View {
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();prefs.registerOnSharedPreferenceChangeListener(watcher);
         if(access!=null)access.addTouchExplorationStateChangeListener(accessWatcher);post(this::refresh);}
-    @Override protected void onDetachedFromWindow(){stop();removeCallbacks(clearStatic);prefs.unregisterOnSharedPreferenceChangeListener(watcher);
+    @Override protected void onDetachedFromWindow(){stop();removeCallbacks(clearStatic);resetWater();prefs.unregisterOnSharedPreferenceChangeListener(watcher);
         if(access!=null)access.removeTouchExplorationStateChangeListener(accessWatcher);
         super.onDetachedFromWindow();}
     @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);if(ready){if(v)refresh();else stop();}}
@@ -293,6 +296,7 @@ public final class VillageSceneView extends View {
         if(!still)for(int i=0;i<art.game.ambient.length;i++){
             VillageMap.Wisp fx=art.game.ambient[i];ink.wisp(c,fx.type,camera.x(fx.x),camera.y(fx.y),camera.world.width()*.14f,t,i);
         }
+        if(waterReply&&art.theme==VillageTheme.C)ink.touchedWater(c,camera.x(waterX),camera.y(waterY),Math.max(0,seconds-waterAt),still);
         if((actor.walking()||seconds<markUntil)&&!selected.isEmpty()&&!"cat".equals(selected)){
             ink.destination(c,camera.x(markX),camera.y(markY),density,t,still);
         }
@@ -332,6 +336,19 @@ public final class VillageSceneView extends View {
         float u=(sx-x)*(actor.left?1:-1)/k+b.getWidth()*.5f,v=(sy-y)/k+b.getHeight();
         return u>=0&&u<b.getWidth()&&v>=0&&v<b.getHeight()&&(b.getPixel((int)u,(int)v)>>>24)>34;
     }
+    /** The authored ripple anchors mark actual painted canal water. Reply locally
+     * without moving the cat, visiting a facility, or changing any journal state. */
+    private boolean waterTap(float u,float v){
+        if(art.theme!=VillageTheme.C)return false;
+        for(VillageMap.Wisp w:art.game.ambient){
+            if(!"ripple".equals(w.type))continue;
+            float x=(u-w.x)/.055f,y=(v-w.y)/.040f;
+            if(x*x+y*y>1f)continue;
+            resetWater();waterReply=true;waterX=u;waterY=v;waterAt=seconds;pauseRoam();
+            postDelayed(clearWater,950);invalidate();announceForAccessibility("물결이 퍼져요.");return true;
+        }
+        return false;
+    }
     private void tap(float sx,float sy){
         camera.update(getWidth(),getHeight());if(camera.world.isEmpty()||sx<0||sy<0||sx>getWidth()||sy>getHeight())return;
         float u=camera.u(sx),v=camera.v(sy),x=camera.x(actor.x),y=camera.y(actor.y),w=heroWidth();
@@ -350,6 +367,7 @@ public final class VillageSceneView extends View {
         if(starter){visit("starter");return;}
         if(art.courtyard&&hitBox("tea_table",u,v)){visit("tea_table");return;}
         if(!camera.world.contains(sx,sy))return;
+        if(waterTap(u,v))return;
         VillagePaths.Snap near=actor.map.snap(u,v);
         if(near.distance<=Math.max(.095f,26*density/camera.world.width())){ground(near);return;}
         // An unreachable pond is not a navigation target. A visible cue explains that the path is walkable.

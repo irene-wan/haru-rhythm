@@ -73,9 +73,9 @@ public class VillageHomeTouchTest {
         }
         assertNotNull("reachable uncovered path on default screen: "+v.art.theme,best);return best;
     }
-    @Test public void rootDispatchOpensActualContext_andCompletesTripsInAllThemes()throws Exception{
+    @Test public void rootDispatchOpensActualContext_andCompletesTripsInWaterway()throws Exception{
         String out=System.getenv("HARU_CAPTURE_DIR");boolean save=out!=null&&"1".equals(System.getenv("HARU_PLAY_REEL"));
-        for(VillageTheme theme:VillageTheme.values()){
+        for(VillageTheme theme:new VillageTheme[]{VillageTheme.C}){
             theme.choose(ctx);ctx.getSharedPreferences("ui",0).edit().putBoolean("scene_motion",true).commit();
             String before=Store.getDay(ctx,Store.today()).toString();int ledger=VillageProgress.snapshot(ctx).earned;
             ActivityController<MainActivity> activity=Robolectric.buildActivity(MainActivity.class).setup();

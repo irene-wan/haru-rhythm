@@ -31,24 +31,16 @@ import static org.junit.Assert.*;
 @Config(sdk=33,qualifiers="ko-rKR-w360dp-h780dp-xhdpi")
 public class VillageThemeJourneyTest {
     private final Context c=RuntimeEnvironment.getApplication();
-    private VillageTheme[] cases(){String id=System.getenv("HARU_CAPTURE_THEME");
-        if(id!=null)for(VillageTheme t:VillageTheme.values())if(t.id.equals(id))return new VillageTheme[]{t};
-        return VillageTheme.values();
-    }
+    private VillageTheme[] cases(){return new VillageTheme[]{VillageTheme.C};}
     private View find(View v,String text){
         if(v instanceof TextView&&text.contentEquals(((TextView)v).getText()))return v;
         if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){
             View hit=find(((ViewGroup)v).getChildAt(i),text);if(hit!=null)return hit;
         }return null;
     }
-    private Dialog picker(MainActivity a){
-        View trigger=find(a.getWindow().getDecorView(),"테마");assertNotNull(trigger);assertTrue(trigger.performClick());
-        Dialog d=ShadowDialog.getLatestDialog();assertNotNull(d);assertTrue(d.isShowing());return d;
-    }
-    private void choose(MainActivity a,VillageTheme t){
-        Dialog d=picker(a);View choice=find(d.getWindow().getDecorView(),t.name);assertNotNull(choice);
-        while(!choice.isClickable())choice=(View)choice.getParent();
-        assertTrue(choice.performClick());assertFalse(d.isShowing());assertEquals(t,VillageTheme.current(c));
+    private void assertWaterway(MainActivity a){
+        assertNull("retired worlds must not be selectable",find(a.getWindow().getDecorView(),"테마"));
+        assertEquals(VillageTheme.C,VillageTheme.current(c));
     }
     private void save(View v,String file,boolean shrink,float width)throws Exception {save(v,file,shrink,width,780);}
     private void save(View v,String file,boolean shrink,float width,int height)throws Exception{
@@ -78,12 +70,7 @@ public class VillageThemeJourneyTest {
                 View overview=desc(home,"마을 전체 보기");assertNotNull(overview);assertTrue(overview.performClick());
                 save(home,"home-"+t.id+"-overview.png",false,360);
                 View back=desc(home,t==VillageTheme.A?"찻집 앞 돌아가기":"고양이 가까이 보기");assertNotNull(back);assertTrue(back.performClick());
-                View explore;
-                if(t==VillageTheme.A){
-                    View guide=desc(home,t.name+", 1단계, 마을 성장 안내");assertTrue(guide.performClick());
-                    Dialog menu=ShadowDialog.getLatestDialog();explore=find(menu.getWindow().getDecorView(),"다음 장소 둘러보기");
-                    assertNotNull(explore);while(!explore.isClickable())explore=(View)explore.getParent();
-                }else explore=desc(home,"다음 장소 둘러보기");
+                View explore=desc(home,"다음 장소 둘러보기");
                 assertNotNull(explore);assertTrue(explore.performClick());
                 View entry=desc(home,VillageArt.load(c,t).starterLabel+"에서 마음 기록 열기");assertNotNull(entry);assertTrue(entry.isShown());
                 assertEquals(before,Store.getDay(c,Store.today()).toString());assertEquals(0,VillageProgress.snapshot(c).earned);
@@ -102,7 +89,7 @@ public class VillageThemeJourneyTest {
         }return null;
     }
     @Test public void returnFromQuickRecordKeepsTheSameWorldAndRevealsNewStage() throws Exception{
-        Store.prefs(c).edit().clear().commit();VillageTheme.A.choose(c);
+        Store.prefs(c).edit().clear().commit();c.getSharedPreferences("ui",0).edit().putString("village_theme","a").commit();
         ActivityController<MainActivity> h=Robolectric.buildActivity(MainActivity.class).setup();
         try{
             MainActivity a=h.get();ViewGroup initial=a.findViewById(android.R.id.content);
@@ -110,7 +97,7 @@ public class VillageThemeJourneyTest {
             h.pause();Store.updateDay(c,Store.today(),new JSONObject().put("mood",2).put("sleepMinutes",410));h.resume();
             ViewGroup returned=a.findViewById(android.R.id.content);VillageSceneView after=findWorld(returned);assertSame(first,after);
             assertEquals(2,VillageProgress.snapshot(c).stage);assertTrue("show the newly unlocked world after recording",after.isOverview());
-            assertNotNull(desc(returned,"찻집 앞 돌아가기"));assertNotNull(find(returned,"잎사귀 +2"));
+            assertNotNull(desc(returned,"고양이 가까이 보기"));assertNotNull(find(returned,"잎사귀 +2"));
             save(returned,"after-record-growth.png",false,360);
         }finally{h.pause().stop().destroy();}
     }
@@ -125,7 +112,9 @@ public class VillageThemeJourneyTest {
                 int w=Math.round(320*density),height=Math.round(640*density);
                 home.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));home.layout(0,0,w,height);
                 TextView brand=(TextView)find(home,"하루리듬");assertNotNull(brand);assertEquals("wordmark must not stack syllables in the game HUD",1,brand.getLineCount());
-                for(String label:new String[]{"테마","복약 기록","마음 기록"}){
+                TextView subtitle=(TextView)find(home,"물빛 골목\n1단계");assertNotNull(subtitle);assertNotNull(subtitle.getLayout());
+                for(int line=0;line<subtitle.getLineCount();line++)assertEquals("stage title must not be ellipsized",0,subtitle.getLayout().getEllipsisCount(line));
+                for(String label:new String[]{"꾸미기 · 0장","복약 기록","마음 기록"}){
                     View v=find(home,label);assertNotNull(label,v);assertTrue(v.getMeasuredHeight()>=48*density-1);assertTrue(v.getMeasuredWidth()>=48*density-1);
                     int[] offset=new int[2];v.getLocationInWindow(offset);int[] origin=new int[2];home.getLocationInWindow(origin);
                     int x=offset[0]-origin[0];assertTrue("control clipped: "+t.name+label,x>=-1&&x+v.getMeasuredWidth()<=w+1);}
@@ -140,13 +129,13 @@ public class VillageThemeJourneyTest {
             }
         }finally{RuntimeEnvironment.setFontScale(1f);}
     }
-    @Test public void chooseThemeWithoutChangingGrowthOrEntriesAcrossRecreation()throws Exception {
+    @Test public void retiredThemePreferencesCannotChangeWaterwayOrEraseEntriesAcrossRecreation()throws Exception {
         Store.prefs(c).edit().clear().commit();c.getSharedPreferences("ui",0).edit().clear().putBoolean("scene_motion",false).commit();
-        assertEquals(VillageTheme.A,VillageTheme.current(c));ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
+        assertEquals(VillageTheme.C,VillageTheme.current(c));ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity a=controller.get();String today=Store.today();
         try{
             for(VillageTheme t:cases()){
-                choose(a,t);assertEquals(1,VillageProgress.snapshot(c).stage);assertEquals(0,VillageProgress.snapshot(c).earned);
+                assertWaterway(a);assertEquals(1,VillageProgress.snapshot(c).stage);assertEquals(0,VillageProgress.snapshot(c).earned);
                 VillageArt art=VillageArt.load(c,t);assertNotNull("runtime base scene missing: "+t.id,art.scene);
                 assertEquals("all six stages and three decor sprites needed: "+t.id,9,art.items.length);
                 save(a.findViewById(android.R.id.content),"theme-"+t.id+"-stage1.png",false,360);
@@ -163,15 +152,16 @@ public class VillageThemeJourneyTest {
                     assertNotNull(find(slot,"지금 복용했어요"));}finally{med.pause().stop().destroy();}
                 assertEquals("opening a sheet never logs an answer",0,VillageProgress.snapshot(c).earned);
             }
-            Dialog d=picker(a);ViewGroup content=d.findViewById(android.R.id.content);save(content.getChildAt(0),"theme-picker.png",true,360);d.dismiss();
+            assertWaterway(a);
             LocalDate day=LocalDate.parse(today);for(int i=0;i<50;i++)Store.updateDay(c,day.minusDays(i).toString(),new JSONObject().put("mood",1+i%5));
             assertTrue(VillageProgress.buy(c,"bench"));assertTrue(VillageProgress.buy(c,"lantern"));assertTrue(VillageProgress.buy(c,"flowerbed"));
             int balance=VillageProgress.snapshot(c).available;String original=Store.getDay(c,today).toString();
-            for(VillageTheme t:cases()){
-                choose(a,t);a=controller.recreate().get();assertEquals(t,VillageTheme.current(c));assertEquals(7,VillageProgress.snapshot(c).stage);
+            for(String legacy:new String[]{"a","d","unknown","c"}){
+                c.getSharedPreferences("ui",0).edit().putString("village_theme",legacy).commit();
+                a=controller.recreate().get();assertWaterway(a);assertEquals(7,VillageProgress.snapshot(c).stage);
                 assertEquals(50,VillageProgress.snapshot(c).earned);assertEquals(balance,VillageProgress.snapshot(c).available);
                 assertTrue(VillageProgress.snapshot(c).hasDecoration("bench"));assertEquals(original,Store.getDay(c,today).toString());
-                save(a.findViewById(android.R.id.content),"theme-"+t.id+"-stage7.png",false,360);
+                save(a.findViewById(android.R.id.content),"waterway-retired-"+legacy+".png",false,360);
             }
         }finally{controller.pause().stop().destroy();}
     }

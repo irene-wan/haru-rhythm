@@ -50,6 +50,16 @@ final class VillageAtmosphere {
         }}
         paint.setAlpha(255);paint.setStyle(Paint.Style.FILL);
     }
+    /** A brief rippling touch response in the canal, separate from the resident pose. */
+    void touchedWater(Canvas c,float x,float y,float elapsed,boolean still){
+        float t=still?.42f:Math.max(0,Math.min(1f,elapsed/.85f));
+        float eased=1-(1-t)*(1-t),r=(7+16*eased)*dp;
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.25f*dp);
+        color(0xffd5ebed,still?180:220*(1-t));
+        c.drawArc(x-r,y-r*.23f,x+r,y+r*.23f,7,162,false,paint);
+        c.drawArc(x-r*.76f,y-r*.16f,x+r*.76f,y+r*.16f,188,138,false,paint);
+        paint.setAlpha(255);paint.setStyle(Paint.Style.FILL);
+    }
     void selection(Canvas c,float x,float y,float dp,float t,boolean still){
         float f=still?.42f:Math.min(1,t/1.1f),r=(6+8*f)*dp;
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.6f*dp);color(0xfffff2b7,235*(1-f));

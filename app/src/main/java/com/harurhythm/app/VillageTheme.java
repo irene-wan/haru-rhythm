@@ -11,10 +11,9 @@ enum VillageTheme {
     VillageTheme(String id,String name,String desc,int paper,int ink,int accent,int wash,int muted){
         this.id=id;this.name=name;description=desc;this.paper=paper;this.ink=ink;this.accent=accent;this.wash=wash;this.muted=muted;
     }
-    static VillageTheme current(Context c){
-        String id=c.getSharedPreferences("ui",Context.MODE_PRIVATE).getString("village_theme","a");
-        for(VillageTheme t:values())if(t.id.equals(id))return t;
-        return A;
-    }
-    void choose(Context c){c.getSharedPreferences("ui",Context.MODE_PRIVATE).edit().putString("village_theme",id).apply();}
+    /** Waterlane is the sole active world. Preserve old settings for rollback, but no
+     * longer use or overwrite them; the shared diary and growth ledger are untouched. */
+    static VillageTheme current(Context c){return C;}
+    /** Legacy call point retained for old source compatibility; retired worlds are not selectable. */
+    @Deprecated void choose(Context c){}
 }

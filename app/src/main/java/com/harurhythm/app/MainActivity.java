@@ -115,14 +115,12 @@ public class MainActivity extends Activity {
         // A wordmark is one unit, not four stacked glyphs. Reserve the rest of the HUD for controls.
         if(compact){name.setSingleLine(true);name.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,tea?25:24);}
         title.addView(name);
-        TextView level=u.text((tea?"Lv. "+state.stage+"   "+theme.name:water?theme.name:theme.name+"   |   "+state.stage+"단계"),water?15:11,water?0xffedf5ff:theme.muted,water);
-        level.setIncludeFontPadding(false);level.setMaxLines(1);level.setEllipsize(TextUtils.TruncateAt.END);title.addView(level);
+        TextView level=u.text((tea?"Lv. "+state.stage+"   "+theme.name:water?(compact?theme.name+"\n"+state.stage+"단계":theme.name+" · "+state.stage+"단계"):theme.name+"   |   "+state.stage+"단계"),water?15:11,water?0xffedf5ff:theme.muted,water);
+        level.setIncludeFontPadding(false);level.setMaxLines(water&&compact?2:1);level.setEllipsize(water&&compact?null:TextUtils.TruncateAt.END);title.addView(level);
         u.click(title,Color.TRANSPARENT,6,this::showAlmanac);title.setContentDescription(theme.name+", "+state.stage+"단계, 마을 성장 안내");u.weight(head,title);
-        TextView leaf=u.button(compact?"꾸미기":water?"마을 "+state.stage+"단계   ·   "+state.available:""+state.available+"   꾸미기",Color.TRANSPARENT,ink,this::showDecorations);
+        TextView leaf=u.button(water?"꾸미기 · "+state.available+"장":compact?"꾸미기":""+state.available+"   꾸미기",Color.TRANSPARENT,ink,this::showDecorations);
         leaf.setTextSize(13);u.pad(leaf,7,4);leaf.setMinWidth(u.dp(48));u.startIcon(leaf,"leaf",water?0xffdce9b3:0xff5e714a,16,3);
         leaf.setContentDescription("마을 꾸미기, 남은 잎사귀 "+state.available+"장");head.addView(leaf);
-        TextView picker=u.button("테마",Color.TRANSPARENT,ink,this::chooseTheme);picker.setTextSize(12);picker.setMinWidth(u.dp(48));
-        picker.setContentDescription("마을 테마 선택, 현재 "+theme.name);u.pad(picker,4,3);head.addView(picker);
         if(!water)root.addView(head);
         root.addView(map,new LinearLayout.LayoutParams(-1,0,1));
         VillageSceneView scene=activeScene!=null?activeScene:new VillageSceneView(this,theme);activeScene=scene;scene.setProgress(state);map.addView(scene,new FrameLayout.LayoutParams(-1,-1));
@@ -154,7 +152,7 @@ public class MainActivity extends Activity {
     private void worldTools(FrameLayout map,VillageSceneView scene,boolean tea,boolean water,LinearLayout head,View rail){
         LinearLayout bar=u.row();bar.setBackground(u.bg(water?0xea273e58:0xedfcfaf0,24,false));
         int ink=water?Color.WHITE:theme.ink;
-        TextView browse=u.button("둘러보기",Color.TRANSPARENT,ink,scene::exploreNextPlace);browse.setTextSize(12);u.pad(browse,8,2);
+        TextView browse=u.button(water?"골목 산책":"둘러보기",Color.TRANSPARENT,ink,scene::exploreNextPlace);browse.setTextSize(12);u.pad(browse,8,2);
         u.startIcon(browse,"path",ink,15,4);browse.setContentDescription("다음 장소 둘러보기");if(!tea)bar.addView(browse);
         View rule=new View(this);rule.setBackgroundColor(water?0x80ffffff:0x553e443b);if(!tea)bar.addView(rule,new LinearLayout.LayoutParams(u.dp(1),u.dp(14)));
         if(tea){
@@ -196,7 +194,7 @@ public class MainActivity extends Activity {
         scene.setInteractionListener((id,title)->{
             final String kind="flowerbed".equals(id)?"WALK":"starter".equals(id)?"MOOD":"NOTE";
             final String what="WALK".equals(kind)?"산책 기록":"MOOD".equals(kind)?"마음 기록":"메모 쓰기";
-            String here="starter".equals(id)?(tea?"찻집":water?"책방":"섬"):"flowerbed".equals(id)?"꽃밭":"tea_table".equals(id)?"찻상":"이곳";
+            String here=water&&!title.isEmpty()?title:"starter".equals(id)?(tea?"찻집":"섬"):"flowerbed".equals(id)?"꽃밭":"tea_table".equals(id)?"찻상":"이곳";
             enter.setText(here+"에서 "+what+"  ›");enter.setContentDescription(title+"에서 "+what+" 열기");
             enter.setMaxWidth(Math.max(u.dp(120),map.getWidth()-u.dp(78)));
             enter.setOnClickListener(v->{if("WALK".equals(kind))quick("WALK","manual_walk","산책과 햇빛",17);
@@ -220,18 +218,6 @@ public class MainActivity extends Activity {
         if(theme==VillageTheme.D)v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x263c3020),new FieldSign(this),null));
         else v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x263b5344),u.bg(fill,tea?10:8,false),null));
         return v;
-    }
-    private void chooseTheme(){
-        FieldSheet sheet=new FieldSheet("마을 테마","풍경을 바꿔도 기록과 모은 잎사귀는 그대로예요.");
-        for(VillageTheme option:VillageTheme.values()){
-            LinearLayout row=u.row();row.setMinimumHeight(u.dp(76));u.pad(row,5,6);
-            ThemeThumbnail thumb=new ThemeThumbnail(this,option);row.addView(thumb,new LinearLayout.LayoutParams(u.dp(72),u.dp(58)));u.space(row,12);
-            LinearLayout copy=u.col();copy.addView(u.text(option.name,16,theme.ink,true));copy.addView(u.text(option.description,13,theme.muted,false));u.weight(row,copy);
-            if(option==theme)row.addView(u.icon("check",theme.accent,20),new LinearLayout.LayoutParams(u.dp(23),u.dp(23)));
-            u.click(row,Color.TRANSPARENT,8,()->{if(option!=theme)option.choose(this);sheet.dialog.dismiss();draw();});
-            row.setSelected(option==theme);row.setContentDescription(option.name+", "+option.description+(option==theme?", 선택됨":""));sheet.list.addView(row);u.divider(sheet.list);
-        }
-        sheet.open();
     }
     /* Reusable scrollable, bottom-aligned stationery. Large fonts can scroll the sheet instead of
        losing its buttons. No dismiss sound, nudge, keyboard, opaque full-screen interstitial. */
@@ -277,7 +263,7 @@ public class MainActivity extends Activity {
         TextView note=u.text("복약·마음·수면·산책을 기록하면 하루에 종류별로 한 장씩 남아요. 점수나 복용 여부는 상관없고, 쉬는 날에도 마을은 그대로예요.",14,HomeUi.QUIET,false);
         u.space(sheet.list,10);sheet.list.addView(note);
         if(activeScene!=null){
-            if(theme==VillageTheme.A)sheet.row("path","다음 장소 둘러보기","마을을 걸으며 한 곳씩 들러요.","둘러보기",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.exploreNextPlace();});
+            sheet.row("path","골목 산책","책방과 열려 있는 장소를 한 곳씩 들러요.","산책",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.exploreNextPlace();});
             u.space(sheet.list,12);sheet.row("cat","꼬리붓에게 인사","고양이를 직접 눌러도 반응해요.","인사",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.greetCat();});
             sheet.row("overview","처음 시점으로","길을 끌어 둘러본 뒤 제자리로 돌아와요.","돌아가기",true,()->{sheet.dialog.dismiss();if(activeScene!=null)activeScene.resetCamera();});
         }

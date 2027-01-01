@@ -23,7 +23,9 @@ public final class ReportActivity extends Activity {
         SAGE=0xffe5ebe0, FOREST=0xff355445, RULE=0xffcdd4c8, PLOT_PAPER=0xfff1f3e9;
     private static final String SHARE="진료용 PDF 미리보기";
     private static final String[] MODES={"마음","수면","활동","복약"};
+    private static final int RECORD_TODAY=240;
     private ReportPreview preview;
+    private String openingRecordDate;
     private LocalDate start,end;
     private ReportData data;
 
@@ -43,9 +45,10 @@ public final class ReportActivity extends Activity {
         try{start=LocalDate.parse(b!=null?b.getString("start"):"");}catch(Exception e){start=end.minusDays(6);}
         if(start.isAfter(end))start=end.minusDays(6);
         if(b!=null){preset=b.getInt("preset",7);shown=b.getInt("shown",0);mode=Math.min(3,Math.max(0,b.getInt("mode",0)));scrollY=b.getInt("y",0);}
+        openingRecordDate=b==null?null:b.getString("openingRecordDate");
         load();render();
     }
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("start",start.toString());b.putString("end",end.toString());b.putInt("preset",preset);b.putInt("shown",shown);b.putInt("mode",mode);b.putInt("y",scroll==null?0:scroll.getScrollY());}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("openingRecordDate",openingRecordDate);b.putString("start",start.toString());b.putString("end",end.toString());b.putInt("preset",preset);b.putInt("shown",shown);b.putInt("mode",mode);b.putInt("y",scroll==null?0:scroll.getScrollY());}
     @Override protected void onDestroy(){if(preview!=null)preview.dismiss();super.onDestroy();}
     private void load(){data=ReportData.load(this,start,end);}
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -113,11 +116,12 @@ public final class ReportActivity extends Activity {
             for(final int n:ns)chip(period,n==0?"직접 선택":n+"일",preset==n,n==0?"기간 직접 선택":"최근 "+n+"일",()->{if(n==0)pickStart();else range(end.minusDays(n-1),end,n);});
         }
         body.addView(control);space(body,16);periodLedger();int dockAfterPeriod=body.getChildCount();
-        space(body,16);line(body);space(body,16);
+        space(body,13);
         if(data.rows.isEmpty()){
-            head(body,"이 기간에는 기록이 없어요",20);space(body,5);
-            body.addView(txt("이전 기록이 있다면 조회 기간을 바꿔 보세요.",15,QUIET,false));
+            emptyPeriod();
         }else{
+            overview();
+            space(body,18);
             chartStack=col();body.addView(chartStack);renderCharts();space(body,20);line(body);space(body,16);
             details=col();body.addView(details);renderDetails();space(body,12);
             body.addView(txt("직접 남긴 생활 기록이에요. 진단이나 복약 지시가 아니에요.",13,QUIET,false));
@@ -126,7 +130,9 @@ public final class ReportActivity extends Activity {
         LinearLayout dock=col();dock.setBackgroundColor(WHITE);pad(dock,18,8);
         share=btn(SHARE,Color.WHITE,FOREST,12,this::previewPdf);share.setTextSize(16);dock.addView(share);
         shareHint=txt("",13,QUIET,false);shareHint.setGravity(Gravity.CENTER);dock.addView(shareHint);
-        if(roomyText()||getResources().getConfiguration().screenHeightDp<510){
+        if(data.rows.isEmpty()){
+            // A disabled export dock is a dead end. The recording/actual recorded range is the only CTA.
+        }else if(roomyText()||getResources().getConfiguration().screenHeightDp<510){
             dock.setBackgroundColor(CREAM);pad(dock,0,10);body.addView(dock,dockAfterPeriod);
         }else{
             line(outer);FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(WHITE);
@@ -138,6 +144,67 @@ public final class ReportActivity extends Activity {
         TextView title=txt(ReportData.period(start,end),19,INK,true);body.addView(title);space(body,3);
         String coverage="전체 "+data.dayCount+"일 중 "+data.rows.size()+"일 기록";
         body.addView(txt(coverage+"   ·   미기록 "+(data.dayCount-data.rows.size())+"일",15,QUIET,false));
+    }
+    /** The same local snapshot as the charts and PDF. Never mix the denominators or invent missing values. */
+    private void overview(){
+        LinearLayout panel=col();panel.setBackground(fill(PLOT_PAPER,12));pad(panel,13,11);body.addView(panel);
+        head(panel,"기간 한눈에",15);space(panel,7);
+        if(data.measuredDays==0){
+            panel.addView(txt("메모만 "+data.noteDays+"일 기록했어요. 점수와 시간 기록은 없어요.",15,QUIET,false));return;
+        }
+        LinearLayout facts=new LinearLayout(this);
+        boolean stack=roomyText()||narrow();facts.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);panel.addView(facts);
+        String mind="mood",mindTitle="평균 기분";
+        if(data.count(mind)==0&&data.count("energy")>0){mind="energy";mindTitle="평균 에너지";}
+        if(data.count(mind)==0&&data.count("pleasure")>0){mind="pleasure";mindTitle="평균 흥미·즐거움";}
+        fact(facts,mindTitle,data.mean(mind,"점"),data.count(mind),stack);
+        if(stack){space(facts,7);line(facts);space(facts,7);}else{
+            View rule=new View(this);rule.setBackgroundColor(RULE);
+            LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(dp(1),-1);gap.setMargins(dp(9),dp(2),dp(11),dp(2));facts.addView(rule,gap);
+        }
+        // Prefer a measured physical quantity. Do not present an unrecorded sleep time as zero.
+        String key="sleepMinutes",label="평균 수면";
+        if(data.count(key)==0&&data.count("walkMinutes")>0){key="walkMinutes";label="평균 산책";}
+        if(data.count(key)==0&&data.count("sunlightMinutes")>0){key="sunlightMinutes";label="평균 햇빛 노출";}
+        if(data.count(key)==0&&data.medicationDays>0){
+            fact(facts,"기록한 복약",data.medicationDays+"일",data.medicationDays,stack);
+        }else fact(facts,label,data.mean(key,"분"),data.count(key),stack);
+    }
+    private void fact(LinearLayout facts,String label,String value,int n,boolean stack){
+        LinearLayout item=col();
+        if(stack)facts.addView(item,-1,-2);else weighted(facts,item);
+        TextView name=txt(label,13,QUIET,true);item.addView(name);
+        TextView amount=txt(value,20,INK,true);item.addView(amount);
+        String count="전체 "+data.dayCount+"일 중 "+n+"일";
+        item.addView(txt(count,12,QUIET,false));
+        // Android otherwise reads an isolated number without naming its measurement.
+        item.setFocusable(true);item.setContentDescription(label+" "+value+", "+count+" 기록");
+        for(int i=0;i<item.getChildCount();i++)item.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+    private void emptyPeriod(){
+        line(body);space(body,18);head(body,"이 기간에는 기록이 없어요",20);space(body,6);
+        LocalDate now=LocalDate.now();JSONObject today=Store.getDay(this,now.toString());
+        if(ReportData.hasContent(today)){
+            body.addView(txt("오늘 기록은 이 기간 밖에 있어요. 기록이 있는 최근 7일을 열 수 있어요.",15,QUIET,false));space(body,12);
+            body.addView(btn("오늘까지의 기록 보기",Color.WHITE,FOREST,10,()->range(now.minusDays(6),now,7)));
+        }else{
+            body.addView(txt("기록하지 않은 날은 평균에 넣지 않아요. 원하면 오늘의 기분부터 남길 수 있어요.",15,QUIET,false));space(body,12);
+            body.addView(btn("오늘 마음 기록하기",Color.WHITE,FOREST,10,()->{
+                openingRecordDate=Store.today();
+                Intent i=new Intent(this,QuickLogActivity.class).putExtra("type","MOOD").putExtra("date",openingRecordDate)
+                    .putExtra("label","마음 기록").putExtra("scheduleId","manual_mood");
+                startActivityForResult(i,RECORD_TODAY);
+            }));
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,Intent i){
+        super.onActivityResult(request,result,i);
+        if(request!=RECORD_TODAY||openingRecordDate==null)return;
+        LocalDate day=LocalDate.parse(openingRecordDate);openingRecordDate=null;
+        // QuickLog saves locally; closing an unanswered sheet does not replace the selected range.
+        if(!ReportData.hasContent(Store.getDay(this,day.toString())))return;
+        if(day.isBefore(start)||day.isAfter(end))range(day.minusDays(6),day,7);
+        else{load();render();}
     }
     private void renderCharts(){
         chartStack.removeAllViews();head(chartStack,"기록의 흐름",21);space(chartStack,5);

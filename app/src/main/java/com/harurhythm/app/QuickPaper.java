@@ -121,15 +121,32 @@ final class QuickPaper {
         TextView number=text((step+1)+" / 3",13,SOFT,true);
         number.setContentDescription("질문 "+(step+1)+" / 3");mast.addView(number);
     }
-    void chapters(LinearLayout page,int step){
+    /**
+     * A little three-line index, like the tabs on an open field notebook.
+     * Past answers are readable in words and can be reopened, but looking at
+     * the index (or moving back through it) never commits a health record.
+     */
+    void chapters(LinearLayout page,int step,String[] trail,java.util.function.IntConsumer revisit){
         String[] names={"기분","에너지",large()||narrow()?"흥미":"흥미와 즐거움"};
         LinearLayout parts=row();parts.setGravity(Gravity.TOP);
-        parts.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        parts.setBaselineAligned(false);
         for(int i=0;i<3;i++){
+            final int chapter=i;
             LinearLayout slot=col();
-            View rule=new View(a);rule.setBackground(surface(i==step?MOSS:EDGE,1,false));
-            slot.addView(rule,new LinearLayout.LayoutParams(-1,dp(i==step?3:2)));
-            TextView label=text(names[i],12,i==step?INK:SOFT,i==step);add(slot,label,4);
+            View rule=new View(a);rule.setBackground(surface(i<=step?MOSS:EDGE,2,false));
+            rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);slot.addView(rule,new LinearLayout.LayoutParams(-1,dp(2)));
+            if(i<step){
+                // The entire two-line tab is a native 48dp+ target, not a tiny underlined link.
+                Button previous=quiet(names[i]+"\n"+trail[i],()->revisit.accept(chapter));
+                previous.setTextSize(13);previous.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                pad(previous,3,3);previous.setTextColor(INK);
+                previous.setContentDescription(names[i]+" 답 다시 보기: "+trail[i]);
+                add(slot,previous,1);
+            }else{
+                TextView label=text(names[i],13,i==step?INK:SOFT,i==step);
+                label.setContentDescription((i==step?"지금 질문: ":"다음 질문: ")+names[i]);
+                add(slot,label,4);
+            }
             weighted(parts,slot,i==0?0:6);
         }
         add(page,parts,8);

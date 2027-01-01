@@ -26,6 +26,7 @@ public final class VillageSceneView extends View {
     VillageCamera camera;
     private final VillageCatRenderer cats;
     private final VillageFieldPlay play=new VillageFieldPlay();
+    private final VillageBreeze breeze=new VillageBreeze();
     private String quietPlace="";
     private final Rect visible=new Rect();
     private final RectF dest=new RectF();
@@ -65,7 +66,7 @@ public final class VillageSceneView extends View {
         actor=new VillageWalk(art.game.makeGraph(),art.game.start);actor.map.stage=stage;
         actor.left=art.courtyard;
         follow=false;gesture=false;drag=false;pinched=false;selected="";arrival="";notice="";
-        play.reset();quietPlace="";markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+8;walkCount=0;
+        play.reset();breeze.cancel();quietPlace="";markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+8;walkCount=0;
         clearChip();
     }
     boolean isCourtyard(){return art.courtyard;}
@@ -100,7 +101,8 @@ public final class VillageSceneView extends View {
     private void refresh(){if(!ready)return;
         if(reduced()&&(actor.walking()||actor.pendingBeat())){
             actor.finishWithoutMotion();
-            if(inspecting()||"water".equals(selected)||!quietPlace.isEmpty())faceLandmark();
+            if(inspecting()||"water".equals(selected)||"breeze".equals(selected)||!quietPlace.isEmpty())faceLandmark();
+            if("breeze".equals(selected))breeze.arrived(seconds);
             if(!arrival.isEmpty()){play.event(selected,seconds);speak(arrival,false);arrival="";}
             else if(!quietPlace.isEmpty()){play.event(quietPlace,seconds);quietPlace="";}
             else if("water".equals(selected)){removeCallbacks(clearStatic);postDelayed(clearStatic,2200);}
@@ -228,6 +230,54 @@ public final class VillageSceneView extends View {
         if(tx<0||tx>getWidth()||ty<0||ty>getHeight()){camera.showAll();updateMode();}
         playByWater(w);
     }
+    /** A scalar alternative to accurately tapping a branch (including TalkBack/Switch
+     * Access). A repeat tap restarts a single encounter; nothing is collected or saved. */
+    public void followBreeze(){
+        float x=art.theme==VillageTheme.D?.50f:art.theme==VillageTheme.C?.55f:.22f;
+        float y=art.theme==VillageTheme.D?.35f:art.theme==VillageTheme.C?.38f:.06f;
+        if(camera.x(x)<0||camera.x(x)>getWidth()||camera.y(y)<0||camera.y(y)>getHeight()){
+            if(art.courtyard)camera.reset();else camera.showAll();updateMode();
+        }
+        followBreeze(x,y);
+    }
+    private void followBreeze(float x,float y){
+        clearChip();removeCallbacks(clearStatic);play.cancel();quietPlace="";pauseRoam();
+        notice="";noticeUntil=0;markUntil=0;selected="breeze";
+        // The object can travel in the air; the resident *always* chooses a dry path.
+        // Pick a short excursion near the player, not a long route to the tree's trunk.
+        float dx=VillageMap.clip((x-actor.x)*.56f,-.24f,.24f);
+        if(Math.abs(dx)<.08f)dx=actor.x>.54f?-.10f:.10f;
+        float desireX=actor.x+dx,desireY=actor.y+.027f;
+        VillagePaths.Snap goal=actor.map.snap(desireX,desireY);
+        if(actor.map.distance(actor.x,actor.y,goal.point.x,goal.point.y)<.05f){
+            // At the island orchard the branch is beyond a bend. Projecting toward the
+            // canopy alone would leave the resident standing still on her starting node.
+            float score=Float.POSITIVE_INFINITY;
+            for(int i=0;i<8;i++){
+                float a=i*(float)Math.PI/4;
+                VillagePaths.Snap q=actor.map.snap(actor.x+.15f*(float)Math.cos(a),actor.y+.15f*(float)Math.sin(a)/art.game.aspect);
+                float length=actor.map.distance(actor.x,actor.y,q.point.x,q.point.y);
+                if(length<.052f)continue;
+                float cost=actor.map.distance(desireX,desireY,q.point.x,q.point.y)+Math.abs(.13f-length);
+                if(cost<score){goal=q;score=cost;}
+            }
+        }
+        float reach=art.width*art.game.scale(goal.point.y);
+        float side=x<goal.point.x?-1:1;
+        if(goal.point.x+side*reach*.34f<.02f||goal.point.x+side*reach*.34f>.98f)side=-side;
+        landmarkX=goal.point.x+side*reach*.34f;
+        landmarkY=goal.point.y-reach*(art.theme==VillageTheme.C?.14f:.045f)/art.game.aspect;
+        breeze.follow(art,x,y,landmarkX,landmarkY,seconds);
+        boolean still=reduced();actor.go(goal,"sniff",still);follow=!still;arrival="";
+        if(!actor.walking()){
+            faceLandmark();breeze.arrived(seconds);
+            if(still)camera.track(actor.x,actor.y,3f,heroWidth());
+            speak(VillageBreeze.observation(art.theme),true);
+        }else{
+            arrival=VillageBreeze.observation(art.theme);
+            announceForAccessibility(VillageBreeze.action(art.theme));invalidate();
+        }
+    }
     private void playByWater(VillageMap.Wisp w){
         clearChip();pauseRoam();quietPlace="";selected="water";arrival="";notice="";follow=false;
         landmarkX=w.x;landmarkY=w.y;placeAt=-20;markUntil=0;
@@ -268,6 +318,7 @@ public final class VillageSceneView extends View {
         seconds+=dt;boolean walking=actor.walking();float fromX=actor.x,fromY=actor.y;actor.advance(dt,art.game.scale(actor.y));
         if(walking)play.step(actor,fromX,fromY,art.game,seconds);
         if(walking&&!actor.walking()){
+            if("breeze".equals(selected))breeze.arrived(seconds);
             if(!arrival.isEmpty()){faceLandmark();play.event(selected,seconds);speak(arrival,false);arrival="";pauseRoam();}
             else if(!quietPlace.isEmpty()){faceLandmark();play.event(quietPlace,seconds);quietPlace="";idleAfter=seconds+10;}
             else if("water".equals(selected))faceLandmark();
@@ -344,7 +395,7 @@ public final class VillageSceneView extends View {
         if(!still)for(int i=0;i<art.game.ambient.length;i++){
             VillageMap.Wisp fx=art.game.ambient[i];ink.wisp(c,fx.type,camera.x(fx.x),camera.y(fx.y),camera.world.width()*.14f,t,i);
         }
-        if((actor.walking()||seconds<markUntil)&&!selected.isEmpty()&&!"cat".equals(selected)&&!"water".equals(selected)){
+        if((actor.walking()||seconds<markUntil)&&!selected.isEmpty()&&!"cat".equals(selected)&&!"water".equals(selected)&&!"breeze".equals(selected)){
             ink.destination(c,camera.x(markX),camera.y(markY),density,t,still);
         }
         String below=art.game.underFeet(actor.x,actor.y);
@@ -354,6 +405,7 @@ public final class VillageSceneView extends View {
             if(!drawn&&p.y>actor.y){resident(c,still);drawOcclusion(c);drawn=true;}item(c,p);
         }
         if(!drawn){resident(c,still);drawOcclusion(c);}
+        if("breeze".equals(selected))breeze.draw(c,camera,t,still,density);
         if(!selected.isEmpty()&&available(selected)&&seconds-placeAt<1.1f)
             ink.selection(c,camera.x(landmarkX),camera.y(landmarkY),density,seconds-placeAt,still);
         c.restoreToCount(save);
@@ -410,7 +462,7 @@ public final class VillageSceneView extends View {
         // A bridge or dry path wins near its actual painted centerline; taps well into
         // the water become play inputs rather than an "unreachable" dead end.
         if(wet!=null&&near.distance>.037f){playByWater(wet);return;}
-
+        if(near.distance>.038f&&VillageBreeze.habitat(art,u,v)){followBreeze(u,v);return;}
         if(near.distance<=Math.max(.095f,26*density/camera.world.width())){ground(near);return;}
         // An unreachable pond is not a navigation target. A visible cue explains that the path is walkable.
         pauseRoam();speak("발밑의 길을 톡 눌러 봐.",false);
@@ -450,11 +502,13 @@ public final class VillageSceneView extends View {
         for(int i=1;i<PLACE_IDS.length;i++)if(available(PLACE_IDS[i]))
             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+i,title(PLACE_IDS[i])+" 살펴보기"));
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+21,"물수제비 뜨기"));
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+22,VillageBreeze.action(art.theme)));
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+20,"마을 전체와 가까이 보기 전환"));return info;
     }
     @Override public boolean performAccessibilityAction(int action,Bundle b){
         int i=action-ACTION_BASE;if(i>=1&&i<PLACE_IDS.length&&available(PLACE_IDS[i])){visit(PLACE_IDS[i]);return true;}
         if(i==21){playByWater();return true;}
+        if(i==22){followBreeze();return true;}
         if(i==20){toggleOverview();return true;}
         return super.performAccessibilityAction(action,b);
     }

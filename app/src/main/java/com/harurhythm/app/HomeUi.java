@@ -164,3 +164,18 @@ final class NavUnderline extends Drawable {
     public void draw(Canvas c){Rect b=getBounds();float y=b.bottom-2*dp;c.drawRoundRect(b.exactCenterX()-9*dp,y,b.exactCenterX()+9*dp,y+1.5f*dp,dp,dp,p);}
     public void setAlpha(int a){p.setAlpha(a);}public void setColorFilter(ColorFilter f){p.setColorFilter(f);}public int getOpacity(){return PixelFormat.TRANSLUCENT;}
 }
+
+/** A simple bound edge for one useful piece of information. No pattern or extra drawing under type. */
+final class HomeJournalMargin extends Drawable {
+    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float unit;private final int paper,edge;
+    HomeJournalMargin(Context context,int paper,int edge){
+        unit=context.getResources().getDisplayMetrics().density;this.paper=paper;this.edge=edge;
+    }
+    public void draw(Canvas c){Rect b=getBounds();paint.setColor(paper);
+        c.drawRoundRect(b.left,b.top,b.right,b.bottom,4*unit,4*unit,paint);
+        paint.setColor(edge);c.drawRoundRect(b.left,b.top,b.left+2*unit,b.bottom,unit,unit,paint);}
+    public void setAlpha(int a){paint.setAlpha(a);invalidateSelf();}
+    public void setColorFilter(ColorFilter f){paint.setColorFilter(f);invalidateSelf();}
+    public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+}

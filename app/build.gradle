@@ -18,6 +18,15 @@ android {
     }
     buildTypes {
         release { minifyEnabled false }
+        // Independent preview: does not claim, modify or transfer the older local diary.
+        // Intentionally unsigned until the owner signs with the dedicated Next key.
+        next {
+            initWith release
+            applicationIdSuffix '.next'
+            versionNameSuffix '-next'
+            signingConfig null
+            matchingFallbacks = ['release']
+        }
         // A separate test install can coexist with v1; never uninstall a local diary.
         preview {
             initWith debug

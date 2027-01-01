@@ -1,0 +1,4 @@
+interface:
+  display_name: "Pro App Refinement"
+  short_description: "Three evidence-driven app improvement rounds"
+  default_prompt: "Improve this app in three measured rounds: freeze the evaluation, compare candidates, then verify and clean up."

@@ -12,7 +12,7 @@ final class VillageBreeze {
     private final Path shape=new Path();
     private float fromX,fromY,toX,toY,born,duration,arrival=-1;
     private VillageTheme theme;
-    private boolean active;
+    private boolean active,settledWithoutMotion;
     static boolean habitat(VillageArt a,float x,float y){
         if(x<0||x>1||y<0||y>1)return false;
         switch(a.theme){
@@ -31,10 +31,13 @@ final class VillageBreeze {
     }
     void cancel(){active=false;arrival=-1;}
     void follow(VillageArt a,float x,float y,float endX,float endY,float now){
-        theme=a.theme;active=true;fromX=x;fromY=y;toX=endX;toY=endY;born=now;arrival=-1;
+        theme=a.theme;active=true;settledWithoutMotion=false;fromX=x;fromY=y;toX=endX;toY=endY;born=now;arrival=-1;
         duration=.82f+Math.min(1.4f,.93f*(float)Math.hypot(endX-x,(endY-y)*a.game.aspect));
     }
     void arrived(float now){if(active&&arrival<0)arrival=Math.max(now,born+duration);}
+    /** Changing motion is not a replay button. Commit the logical landing, not just
+     * its visible pose, so re-enabling motion lets it fade quietly at the same spot. */
+    void finishWithoutMotion(float now){if(active&&!settledWithoutMotion){settledWithoutMotion=true;arrival=now;}}
     float flightSeconds(){return duration;}
     private static float clamp(float u){return Math.max(0,Math.min(1,u));}
     private static float ease(float u){u=clamp(u);return u*u*(3-2*u);}
@@ -42,7 +45,7 @@ final class VillageBreeze {
         if(!active)return;
         float linger=arrival<0?0:Math.max(0,time-arrival);
         if(!still&&linger>3.1f){active=false;return;}
-        float f=still?1:clamp((time-born)/duration),d=ease(f);
+        float f=still||settledWithoutMotion?1:clamp((time-born)/duration),d=ease(f);
         float spread=(float)Math.sin(f*Math.PI),z=(float)Math.sin(f*8.6f);
         float x=cam.x(fromX+(toX-fromX)*d+.047f*z*spread);
         float y=cam.y(fromY+(toY-fromY)*(.63f*d+.37f*f)-(.037f+.015f*z)*spread/cam.map.aspect);
@@ -51,7 +54,7 @@ final class VillageBreeze {
         // A tiny two-stroke branch-release / wingbeat at the actual tap, not a second
         // travelling object. The contrasting edge can be read even among olive leaves.
         float lift=(time-born)/.38f;
-        if(!still&&lift>=0&&lift<1){
+        if(!still&&!settledWithoutMotion&&lift>=0&&lift<1){
             int g=c.save();c.translate(cam.x(fromX),cam.y(fromY));c.rotate(toX<fromX?15:-15);
             float reach=size*(1.04f+.55f*ease(lift));int opacity=(int)(198*(1-ease(lift)));
             ink.setStyle(Paint.Style.STROKE);ink.setStrokeCap(Paint.Cap.ROUND);

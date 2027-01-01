@@ -137,4 +137,21 @@ public class VillageBreezeJourneyTest {
             Bitmap a=render(v);v.advance(.8f);Bitmap b=render(v);assertTrue(a.sameAs(b));a.recycle();b.recycle();
         }finally{h.pause().stop().destroy();}
     }
+    @Test public void turningMotionBackOnDoesNotReplayALandedLeafFromTheCanopy(){
+        VillageTheme.A.choose(ctx);android.content.SharedPreferences ui=ctx.getSharedPreferences("ui",0);
+        ui.edit().putBoolean("scene_motion",true).commit();
+        ActivityController<MainActivity> h=Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            ViewGroup root=h.get().findViewById(android.R.id.content);layout(root);VillageSceneView v=world(root);
+            touch(root,v,.12f,.08f);v.advance(.16f);assertTrue(v.actor.walking());
+            ui.edit().putBoolean("scene_motion",false).commit();org.robolectric.shadows.ShadowLooper.runUiThreadTasks();
+            assertFalse(v.actor.walking());assertEquals("sniff",v.actor.action);
+            // This corner of the truthful A painting contains no animated ambient wisps.
+            // The leaf is now at the cat's paws below the tree, not just hidden in place.
+            Bitmap off=render(v);int x=(int)v.camera.x(.145f),y=(int)v.camera.y(.10f),radius=(int)(v.camera.world.width()*.14f);
+            ui.edit().putBoolean("scene_motion",true).commit();org.robolectric.shadows.ShadowLooper.runUiThreadTasks();
+            Bitmap returned=render(v);assertEquals("never replay the airborne leaf or its takeoff marks",0,difference(off,returned,x,y,radius));
+            off.recycle();returned.recycle();
+        }finally{h.pause().stop().destroy();}
+    }
 }

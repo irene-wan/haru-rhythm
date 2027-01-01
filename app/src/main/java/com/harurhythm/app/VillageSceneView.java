@@ -99,6 +99,7 @@ public final class VillageSceneView extends View {
     private boolean eligible(){return ready&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&hasWindowFocus()&&!reduced()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();}
     private void stop(){running=false;removeCallbacks(tick);}
     private void refresh(){if(!ready)return;
+        if(reduced()&&"breeze".equals(selected))breeze.finishWithoutMotion(seconds);
         if(reduced()&&(actor.walking()||actor.pendingBeat())){
             actor.finishWithoutMotion();
             if(inspecting()||"water".equals(selected)||"breeze".equals(selected)||!quietPlace.isEmpty())faceLandmark();
@@ -269,6 +270,7 @@ public final class VillageSceneView extends View {
         landmarkY=goal.point.y-reach*(art.theme==VillageTheme.C?.14f:.045f)/art.game.aspect;
         breeze.follow(art,x,y,landmarkX,landmarkY,seconds);
         boolean still=reduced();actor.go(goal,"sniff",still);
+        if(still)breeze.finishWithoutMotion(seconds);
         if(!still)actor.timeArrivalTo(breeze.flightSeconds()+.06f);
         follow=!still;arrival="";
         if(!actor.walking()){

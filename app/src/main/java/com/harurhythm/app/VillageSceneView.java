@@ -16,7 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * World points are normalized to the same painted plate used by every camera size. */
 public final class VillageSceneView extends View {
     static final String[] PLACES={"꼬리붓","찻집 터","들꽃밭","우편 오두막","나무다리","유리 온실","연못 독서터","마을 장터"};
-    private static final int ACTION_BASE=0x014d7200,FRAME_MS=33;
+    private static final int ACTION_BASE=0x014d7200;
     private static final String[] PLACE_IDS={"cat","starter","stage2","stage3","stage4","stage5","stage6","stage7","flowerbed","lantern","bench","tea_table"};
     public interface InteractionListener { void onPlaceSelected(String id,String title); }
     private InteractionListener listener;
@@ -25,6 +25,10 @@ public final class VillageSceneView extends View {
     VillageWalk actor;
     VillageCamera camera;
     private final VillageCatRenderer cats;
+    private final VillageCompanion companion=new VillageCompanion();
+    private final Runnable clearStillCare=()->{
+        if(companion.beat==VillageCompanion.Beat.STILL){companion.clear();actor.hold("idle",actor.left,0);invalidate();}
+    };
     private final Rect visible=new Rect();
     private final RectF dest=new RectF();
     private final RectF unitPlate=new RectF(0,0,1,1);
@@ -41,12 +45,18 @@ public final class VillageSceneView extends View {
     private boolean waterReply;private float waterX,waterY,waterAt;
     private final Runnable clearWater=()->{waterReply=false;invalidate();};
     private void resetWater(){removeCallbacks(clearWater);waterReply=false;}
-    private long last;
+    private void cancelCare(){removeCallbacks(clearStillCare);companion.clear();}
+    private long last,lastHello=-10_000;
     private final Runnable clearStatic=()->{notice="";markUntil=0;invalidate();};
     private final Runnable tick=new Runnable(){public void run(){
         if(!running)return;if(!eligible()){stop();return;}
-        long now=SystemClock.uptimeMillis();float dt=Math.max(0,Math.min(120,now-last))*.001f;last=now;
-        advance(dt);invalidate();postDelayed(this,FRAME_MS);
+        // Align ink, path and camera to one display frame. A 120 Hz phone needn't
+        // render 120 meshes/sec: cap active work near 60; quiet scenery near 30.
+        long now=SystemClock.uptimeMillis(),elapsed=now-last;
+        boolean moving=actor.walking()||companion.active()||"greet".equals(actor.action)||waterReply;
+        if(elapsed>=(moving?14:30)){last=now;advance(Math.max(0,Math.min(96,elapsed))*.001f);invalidate();}
+        if(moving)postOnAnimation(this);else postOnAnimationDelayed(this,14);
+
     }};
     private final SharedPreferences.OnSharedPreferenceChangeListener watcher=(s,k)->{if("scene_motion".equals(k)){resetWater();refresh();invalidate();}};
     private final AccessibilityManager.TouchExplorationStateChangeListener accessWatcher=enabled->{resetWater();refresh();invalidate();};
@@ -60,7 +70,7 @@ public final class VillageSceneView extends View {
         setProgress(VillageProgress.snapshot(c));ready=true;
     }
     private void enterPlate(VillageArt next,boolean wide){
-        art=next;camera=new VillageCamera(art.game);camera.update(getWidth(),getHeight());
+        cancelCare();art=next;camera=new VillageCamera(art.game);camera.update(getWidth(),getHeight());
         if(wide)camera.showAll();
         actor=new VillageWalk(art.game.makeGraph(),art.game.start);actor.map.stage=stage;
         actor.left=art.courtyard;
@@ -98,12 +108,16 @@ public final class VillageSceneView extends View {
     private boolean eligible(){return ready&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&hasWindowFocus()&&!reduced()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();}
     private void stop(){running=false;removeCallbacks(tick);}
     private void refresh(){if(!ready)return;
-        if(reduced()&&actor.walking()){actor.finishWithoutMotion();if(!arrival.isEmpty()){speak(arrival,false);arrival="";}}
-        if(!eligible())stop();else if(!running){running=true;last=SystemClock.uptimeMillis();postDelayed(tick,FRAME_MS);invalidate();}
+        if(reduced()&&companion.active()&&companion.beat!=VillageCompanion.Beat.STILL){
+            companion.staticResult(actor);speak(companion.result(),false);removeCallbacks(clearStillCare);postDelayed(clearStillCare,3900);
+        }else if(reduced()&&actor.walking()){actor.finishWithoutMotion();if(!arrival.isEmpty()){speak(arrival,false);arrival="";}}
+        if(!eligible())stop();else if(!running){running=true;last=SystemClock.uptimeMillis();postOnAnimation(tick);invalidate();}
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();prefs.registerOnSharedPreferenceChangeListener(watcher);
         if(access!=null)access.addTouchExplorationStateChangeListener(accessWatcher);post(this::refresh);}
-    @Override protected void onDetachedFromWindow(){stop();removeCallbacks(clearStatic);resetWater();prefs.unregisterOnSharedPreferenceChangeListener(watcher);
+    @Override protected void onDetachedFromWindow(){stop();removeCallbacks(clearStatic);
+        if(companion.active())actor.hold("idle",actor.left,0);
+        cancelCare();resetWater();prefs.unregisterOnSharedPreferenceChangeListener(watcher);
         if(access!=null)access.removeTouchExplorationStateChangeListener(accessWatcher);
         super.onDetachedFromWindow();}
     @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);if(ready){if(v)refresh();else stop();}}
@@ -126,10 +140,31 @@ public final class VillageSceneView extends View {
         removeCallbacks(clearStatic);if(reduced())postDelayed(clearStatic,3700);invalidate();
     }
     private void pauseRoam(){idleAfter=seconds+16;}
+    /** Game-only response. Entered from the care sheet, never the medication reminder. */
+    public void care(String action,String food){
+        if(!VillageCompanion.known(action,food))return;
+        cancelCare();clearChip();resetWater();pauseRoam();selected="cat";arrival="";markUntil=0;
+        boolean still=reduced();
+        companion.start(actor,action,food,still,art.width*art.game.scale(actor.y),"feed".equals(action)&&CatCare.favorite(getContext(),food));follow=!still;
+        if(still)camera.track(actor.x,actor.y,3,heroWidth());
+        speak(still?companion.result():companion.opening(),true);
+        if(still)postDelayed(clearStillCare,3900);
+    }
     public void greet(){greetCat();}
-    public void greetCat(){camera.track(actor.x,actor.y,3f,heroWidth());greetToward(!actor.left);}
+    public void greetCat(){camera.track(actor.x,actor.y,3f,heroWidth());greetToward(actor.left);}
     private void greetToward(boolean left){
-        clearChip();pauseRoam();selected="cat";arrival="";markUntil=0;actor.greet(left);
+        // First touch is a hello. A second deliberate touch during that greeting
+        // gets a lean and slow blink. Rapid touches never restart the same clip.
+        long now=SystemClock.uptimeMillis(),since=now-lastHello;
+        if("cat".equals(selected)&&since>=0&&since<2800){
+            if("nuzzle".equals(actor.action))return;
+            if("greet".equals(actor.action)){
+                if(since<170&&actor.elapsed<.17f)return;
+                lastHello=now;care("pet","");return;
+            }
+        }
+        lastHello=now;
+        cancelCare();clearChip();pauseRoam();selected="cat";arrival="";markUntil=0;actor.greet(left);
         String[] greetings={"왔구나.","여기, 옆에 앉아.","같이 좀 걸을까?"};
         speak(greetings[(cycle++)%greetings.length],true);
     }
@@ -191,7 +226,7 @@ public final class VillageSceneView extends View {
     }
     private void visit(String id){
         if(!available(id))return;
-        String title=title(id);VillagePaths.Snap goal=approach(id);
+        cancelCare();String title=title(id);VillagePaths.Snap goal=approach(id);
         pauseRoam();selected=id;markX=goal.point.x;markY=goal.point.y;markUntil=seconds+4;
         landmarkX=art.starterX;landmarkY=art.starterY;placeAt=seconds;
         RectF hit=art.game.hotspots.get(id);
@@ -205,7 +240,7 @@ public final class VillageSceneView extends View {
     }
     private void faceLandmark(){if(Math.abs(landmarkX-actor.x)>.01f)actor.left=landmarkX<actor.x;}
     private void ground(VillagePaths.Snap goal){
-        clearChip();pauseRoam();selected="ground";markX=goal.point.x;markY=goal.point.y;markUntil=seconds+3;
+        cancelCare();clearChip();pauseRoam();selected="ground";markX=goal.point.x;markY=goal.point.y;markUntil=seconds+3;
         boolean still=reduced();actor.go(goal,"idle",still);follow=!still;arrival="";
         speak(actor.walking()?"이쪽으로 갈게.":"여기 도착.",false);
     }
@@ -219,15 +254,17 @@ public final class VillageSceneView extends View {
             VillagePaths.Point b=actor.map.p[choices[(walkCount/2)%n]],a=actor.map.p[node];
             float f=VillageMap.clip(.14f/Math.max(.01f,actor.map.distance(a,b)),.16f,.85f);
             VillagePaths.Snap target=actor.map.snap(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f);
-            actor.go(target,walkCount%3==0?"sit":"sniff",false);
+            String after=walkCount%5==0?"rest":walkCount%3==0?"sit":"sniff";
+            actor.go(target,after,false);
         }
-        idleAfter=seconds+12;if(!selected.isEmpty())clearChip();selected="";follow=false;
+        idleAfter=seconds+10+(walkCount*7%9);if(!selected.isEmpty())clearChip();selected="";follow=false;
     }
     void advance(float dt){
         seconds+=dt;boolean walking=actor.walking();actor.advance(dt,art.game.scale(actor.y));
+        if(companion.active()&&companion.step(actor,dt))speak(companion.result(),false);
         if(walking&&!actor.walking()&&!arrival.isEmpty()){faceLandmark();speak(arrival,false);arrival="";pauseRoam();}
         if(follow)camera.track(actor.x,actor.y,dt,heroWidth());
-        if(!actor.walking()&&seconds>idleAfter&&!gesture){wander();}
+        if(!companion.active()&&!actor.walking()&&seconds>idleAfter&&!gesture){wander();}
     }
     private void itemBounds(VillageArt.Item p){
         float w=p.w*camera.world.width(),h=w*p.image.getHeight()/p.image.getWidth(),cx=camera.x(p.x),bottom=camera.y(p.y);
@@ -243,7 +280,8 @@ public final class VillageSceneView extends View {
             // The idle is the approved drawing itself. Foot registration is independent of
             // the padding in the travelling cels; geometry stays fixed in the no-motion mode.
             originalResident(c,x,y,w,still);
-        }else cats.drawPose(c,x,y,w,actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
+        }else cats.drawPose(c,x,y,w,actor.action,actor.poseTime(),actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
+        if(companion.active())companion.drawProp(c,camera,camera.world.width(),still);
         if(!still&&!actor.walking()&&actor.elapsed<3.25f&&!selected.isEmpty()){
             float side=actor.left?-1:1;String fx=null;
             switch(selected){
@@ -359,7 +397,7 @@ public final class VillageSceneView extends View {
         // the large transparent corners of her padded sprite steal an actual prop tap.
         boolean shared=art.courtyard&&(hitBox("starter",u,v)||hitBox("tea_table",u,v));
         if(catBox&&(!shared||visibleResidentPixel(sx,sy,x,y,w))){
-            greetToward(sx<x);return;
+            greetToward(Math.abs(sx-x)<w*.22f?actor.left:sx<x);return;
         }
         if(pickProp(sx,sy,u,v,false,deck))return;
         boolean starter=art.game.hotspots.containsKey("starter")?hitBox("starter",u,v):

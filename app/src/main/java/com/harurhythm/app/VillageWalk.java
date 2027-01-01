@@ -13,8 +13,16 @@ final class VillageWalk {
         this.map=map;VillagePaths.Point p=map.p[start];x=p.x;y=p.y;
     }
     boolean walking(){return "walk".equals(action);}
-    void greet(boolean faceLeft){
-        path=new VillagePaths.Point[0];waypoint=0;intent="greet";action="greet";elapsed=0;velocity=0;left=faceLeft;arrivalHold=2f;
+    void greet(boolean faceLeft){hold("greet",faceLeft,2f);}
+    private static final VillagePaths.Point[] NO_ROUTE=new VillagePaths.Point[0];
+    void hold(String next,boolean faceLeft,float holdSeconds){
+        path=NO_ROUTE;waypoint=0;intent=next;action=next;elapsed=0;remaining=velocity=0;left=faceLeft;arrivalHold=holdSeconds;
+    }
+    float poseTime(){
+        // Sit, sniff, and rest use the reverse of their entry key drawings when rising.
+        // The world-space root and feet stay planted as shoulders uncurl.
+        float rise="rest".equals(action)?1.06f:"sit".equals(action)?.52f:"sniff".equals(action)?.56f:0;
+        return rise>0&&arrivalHold-elapsed<rise?Math.max(0,arrivalHold-elapsed):elapsed;
     }
     void go(VillagePaths.Snap goal,String arrival,boolean still){
         boolean continuing=walking();intent=arrival;

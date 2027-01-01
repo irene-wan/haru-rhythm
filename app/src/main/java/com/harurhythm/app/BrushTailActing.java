@@ -19,6 +19,35 @@ final class BrushTailActing {
     }
     static void sample(Sample p,String a,float seconds,float stride,float width,boolean reduced){
         p.clear();float t=safe(seconds);
+        // Each meeting reuses the approved whole-body ink drawings. Small head/tail
+        // accents are anchored to the painted neck and tail hinges, never scaled body parts.
+        if("salmon".equals(a)||"chicken".equals(a)||"kibble".equals(a)||"noseTap".equals(a)){
+            sample(p,"sniff",t,stride,width,reduced);
+            if(!reduced&&t>.54f){
+                float q=t-.54f, freq="salmon".equals(a)?4.9f:"chicken".equals(a)?7.1f:9.4f;
+                float pulse="noseTap".equals(a)?sin(Math.min(q/.36f,1)*PI):
+                    sin(q*freq)*(.28f+.72f*(1-ease(.67f,1.06f,q%1.38f)));
+                p.head+=("noseTap".equals(a)?5.4f:3.4f)*pulse*RAD;p.roll+=.70f*pulse;
+                p.tail*=.7f;
+            }
+            return;
+        }
+        if("nuzzle".equals(a)||"petRelease".equals(a)){
+            float q="petRelease".equals(a)?1-ease(0,.50f,t):ease(.06f,.65f,t)*(1-.25f*ease(1.4f,2.5f,t));
+            sample(p,"greet",t+.18f,stride,width,reduced);
+            if(reduced){p.cel=BLINK;return;}
+            p.cel="nuzzle".equals(a)&&((t>.51f&&t<1.22f)||(t>1.95f&&t<2.34f))?BLINK:GREET;
+            p.head+=-6*q*RAD;p.tail+=4*q*RAD;p.roll+=1.1f*q;p.ear*=.55f;return;
+        }
+        if("riseNose".equals(a)||"riseRest".equals(a)){
+            boolean bed="riseRest".equals(a);
+            sample(p,bed?"rest":"sniff",Math.max(0,(bed?1.15f:.68f)-t),stride,width,reduced);return;
+        }
+        if("attend".equals(a)){
+            sample(p,"idle",t,stride,width,reduced);if(!reduced){
+                float w=ease(0,.18f,t);p.head-=3.4f*RAD*w;p.ear+=1.6f*w;p.tail+=3.1f*RAD*w;
+            }return;
+        }
         boolean walk="walk".equals(a), sniff="sniff".equals(a), greet="greet".equals(a), sit="sit".equals(a);
         boolean nap="rest".equals(a)||"nap".equals(a)||"sleep".equals(a);
         if(reduced){p.cel=greet?GREET:sniff?SNIFF:sit?SIT:nap?SLEEP:STAND;return;}

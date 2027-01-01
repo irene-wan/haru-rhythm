@@ -24,6 +24,8 @@ public class MainActivity extends Activity {
     private HomeUi u;
     private VillageTheme theme;
     private VillageSceneView activeScene;
+    private TextView careEntry,careReceipt;
+    private final Runnable hideCareReceipt=()->{if(careReceipt!=null)careReceipt.setVisibility(View.GONE);};
     private LinearLayout root, body;
     private ScrollView scroll;
     private String date;
@@ -65,6 +67,8 @@ public class MainActivity extends Activity {
             ViewParent oldParent=activeScene.getParent();if(oldParent instanceof ViewGroup)((ViewGroup)oldParent).removeView(activeScene);
             if(theme!=nextTheme)activeScene=null;
         }
+        if(careReceipt!=null)careReceipt.removeCallbacks(hideCareReceipt);
+        careEntry=null;careReceipt=null;
         theme=nextTheme;root=u.col();root.setBackgroundColor(village?(theme==VillageTheme.C?theme.accent:theme.paper):HomeUi.PAPER);if(Build.VERSION.SDK_INT>=29)root.setForceDarkAllowed(false);setContentView(root);
         final int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         getWindow().getDecorView().setSystemUiVisibility(village&&theme==VillageTheme.C?flags&~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR):flags);
@@ -152,6 +156,13 @@ public class MainActivity extends Activity {
     private void worldTools(FrameLayout map,VillageSceneView scene,boolean tea,boolean water,LinearLayout head,View rail){
         LinearLayout bar=u.row();bar.setBackground(u.bg(water?0xea273e58:0xedfcfaf0,24,false));
         int ink=water?Color.WHITE:theme.ink;
+        if(water){
+            careEntry=u.button("고양이",Color.TRANSPARENT,ink,this::showCatCare);
+            careEntry.setTextSize(13);careEntry.setMinWidth(u.dp(48));u.pad(careEntry,9,2);
+            u.startIcon(careEntry,"cat",0xfffae1bc,17,5);describeCare();bar.addView(careEntry);
+            View line=new View(this);line.setBackgroundColor(0x80ffffff);
+            bar.addView(line,new LinearLayout.LayoutParams(u.dp(1),u.dp(14)));
+        }
         TextView browse=u.button(water?"골목 산책":"둘러보기",Color.TRANSPARENT,ink,scene::exploreNextPlace);browse.setTextSize(12);u.pad(browse,8,2);
         u.startIcon(browse,"path",ink,15,4);browse.setContentDescription("다음 장소 둘러보기");if(!tea)bar.addView(browse);
         View rule=new View(this);rule.setBackgroundColor(water?0x80ffffff:0x553e443b);if(!tea)bar.addView(rule,new LinearLayout.LayoutParams(u.dp(1),u.dp(14)));
@@ -190,8 +201,18 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams pp=new FrameLayout.LayoutParams(-2,-2,Gravity.START|Gravity.BOTTOM);
         pp.setMarginStart(u.dp(12));pp.bottomMargin=u.dp(tea?12:76);map.addView(place,pp);place.setVisibility(View.GONE);
         if(!tea)rail.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int h=b-t+u.dp(4);if(pp.bottomMargin!=h){pp.bottomMargin=h;place.setLayoutParams(pp);}});
-        scene.setOnSelectionCleared(()->place.setVisibility(View.GONE));
+        if(water){
+            // A brief keepsake caption lives outside the cat's stage. No modal, sound, or extra visit.
+            final TextView hint=u.text("",13,theme.ink,true);careReceipt=hint;u.pad(hint,12,6);
+            hint.setBackground(u.bg(theme.paper,10,false));hint.setGravity(Gravity.CENTER);
+            hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            FrameLayout.LayoutParams hp=new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
+            hp.bottomMargin=u.dp(76);hp.setMarginStart(u.dp(10));hp.setMarginEnd(u.dp(10));map.addView(hint,hp);hint.setVisibility(View.GONE);
+            rail.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int n=b-t+u.dp(6);if(hp.bottomMargin!=n){hp.bottomMargin=n;hint.setLayoutParams(hp);}});
+        }
+        scene.setOnSelectionCleared(()->{place.setVisibility(View.GONE);hideCareReceipt.run();});
         scene.setInteractionListener((id,title)->{
+            hideCareReceipt.run();
             final String kind="flowerbed".equals(id)?"WALK":"starter".equals(id)?"MOOD":"NOTE";
             final String what="WALK".equals(kind)?"산책 기록":"MOOD".equals(kind)?"마음 기록":"메모 쓰기";
             String here=water&&!title.isEmpty()?title:"starter".equals(id)?(tea?"찻집":"섬"):"flowerbed".equals(id)?"꽃밭":"tea_table".equals(id)?"찻상":"이곳";
@@ -253,6 +274,75 @@ public class MainActivity extends Activity {
                 WindowManager.LayoutParams lp=w.getAttributes();lp.dimAmount=.34f;lp.gravity=theme==VillageTheme.D?Gravity.CENTER:Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;w.setAttributes(lp);}
             dialog.show();if(w!=null)w.setLayout(Math.min(u.dp(470),getResources().getDisplayMetrics().widthPixels-u.dp(theme==VillageTheme.D?26:0)),-2);
         }
+    }
+    private void describeCare(){
+        if(careEntry!=null)careEntry.setContentDescription("꼬리붓과 놀기, "+CatCare.read(this).bondLine()+", 간식과 놀이 고르기");
+    }
+    private void showCatCare(){
+        if(activeScene==null)return;
+        final CatCare.Snapshot bond=CatCare.read(this);
+        FieldSheet sheet=new FieldSheet("꼬리붓과 놀기",bond.bondLine());
+        TextView foodTitle=u.text("간식 접시",16,theme.ink,true);u.heading(foodTitle);sheet.list.addView(foodTitle);
+        u.space(sheet.list,5);
+        // Full labels become stacked rows at large font sizes rather than shrinking to fit.
+        boolean stacked=getResources().getConfiguration().fontScale>1.28f||getResources().getConfiguration().screenWidthDp<300;
+        LinearLayout tray=stacked?u.col():u.row();tray.setBaselineAligned(false);sheet.list.addView(tray);
+        CatCare.Food[] foods=CatCare.foods();
+        for(int i=0;i<foods.length;i++){
+            final CatCare.Food f=foods[i];
+            Runnable offer=()->{sheet.dialog.dismiss();giveCare("feed",f.id);};
+            LinearLayout serving=stacked?u.row():u.col();
+            serving.setGravity(stacked?Gravity.CENTER_VERTICAL:Gravity.CENTER);
+            u.pad(serving,stacked?12:2,stacked?4:8);serving.setMinimumHeight(u.dp(stacked?50:74));
+            serving.addView(u.icon(f.id,f.color,stacked?30:32),new LinearLayout.LayoutParams(u.dp(stacked?30:32),u.dp(stacked?30:32)));
+            u.space(serving,stacked?12:3);
+            LinearLayout words=u.col();words.setGravity(stacked?Gravity.START:Gravity.CENTER);
+            TextView label=u.text(f.label,14,theme.ink,true);label.setGravity(stacked?Gravity.START:Gravity.CENTER);words.addView(label);serving.addView(words);
+
+            if(bond.has("feed",f.id)){
+                TextView tasted=u.text((bond.knowsFavorite()&&f==CatCare.SALMON)?"좋아하는 맛":"맛본 간식",11,theme.muted,false);tasted.setGravity(stacked?Gravity.START:Gravity.CENTER);words.addView(tasted);
+            }else if(stacked)words.addView(u.text(f.hint,12,theme.muted,false));
+            u.click(serving,theme.wash,10,offer);serving.setContentDescription(f.label+" 주기, "+f.hint+(bond.has("feed",f.id)?", 맛본 간식":""));
+            if(i>0)u.space(tray,stacked?4:6);
+            if(stacked)tray.addView(serving);else tray.addView(serving,new LinearLayout.LayoutParams(0,-2,1));
+        }
+        u.space(sheet.list,12);
+        sheet.row("hand","쓰다듬기","이마에 손을 가만히 내밀어요.","",true,()->{sheet.dialog.dismiss();giveCare("pet","");});
+        sheet.row("yarn","실공 굴리기","발앞으로 작은 실공을 굴려요.","",true,()->{sheet.dialog.dismiss();giveCare("play","");});
+        if(bond.canRest())sheet.row("moon","나란히 쉬기","물가에 함께 자리를 잡아요.","",true,()->{sheet.dialog.dismiss();giveCare("rest","");});
+        sheet.row("postcard","골목 엽서함",bond.cardCount==0?"함께 지낸 장면을 한 장씩 모아요.":"간직한 엽서 "+bond.cardCount+"장","열기",true,()->{sheet.dialog.dismiss();showCatAlbum();});
+        u.space(sheet.list,10);
+        String hint=bond.canRest()?"쉬었다 돌아와도 친밀도는 그대로예요.":"서로 다른 추억 세 가지가 생기면 나란히 쉴 수 있어요.";
+        sheet.list.addView(u.text("함께한 기억 "+bond.count+"개 · "+hint,13,theme.muted,false));
+        sheet.open();
+    }
+    private void showCatAlbum(){
+        CatCare.Snapshot bond=CatCare.read(this);FieldSheet sheet=new FieldSheet("골목 엽서함",bond.bondLine()+" · 엽서 "+bond.cardCount+"장");
+        for(CatCare.Postcard card:CatCare.postcards())if(bond.has(card)){
+            sheet.row(card.icon,card.title,card.story,"",false,()->{});
+        }
+        for(CatCare.Postcard card:CatCare.postcards())if(!bond.has(card)){
+            sheet.row("postcard","다음 장면의 실마리",card.hint,"",false,()->{});break;
+        }
+        if(bond.knowsFavorite())sheet.row("salmon","꼬리붓의 단골 메뉴","세 가지를 맛본 꼬리붓이 고른 건 연어 한 점이에요.","",false,()->{});
+        u.space(sheet.list,8);TextView back=u.button("다시 놀기",theme.wash,theme.ink,()->{sheet.dialog.dismiss();showCatCare();});
+        sheet.list.addView(back);sheet.open();
+    }
+    private void giveCare(String action,String food){
+        VillageSceneView scene=activeScene;if(scene==null||!village)return;
+        CatCare.Change change=CatCare.spendTime(this,action,food);
+        if(!change.accepted)return;
+        scene.care(action,food);describeCare();
+        if(careReceipt==null)return;careReceipt.removeCallbacks(hideCareReceipt);
+        String line=change.feedback(action,food);
+        if(line.isEmpty()){careReceipt.setVisibility(View.GONE);return;}
+        careReceipt.setText(line);careReceipt.setVisibility(View.VISIBLE);
+        int ms=4300;
+        if(Build.VERSION.SDK_INT>=29){
+            android.view.accessibility.AccessibilityManager am=getSystemService(android.view.accessibility.AccessibilityManager.class);
+            if(am!=null)ms=am.getRecommendedTimeoutMillis(ms,android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT);
+        }
+        careReceipt.postDelayed(hideCareReceipt,ms);
     }
     private void showAlmanac(){
         VillageProgress.Snapshot state=VillageProgress.snapshot(this);

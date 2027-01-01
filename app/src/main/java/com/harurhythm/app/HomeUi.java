@@ -80,6 +80,35 @@ final class HomeGlyph extends Drawable {
         Rect b=getBounds();g.save();g.translate(b.left,b.top);g.scale(b.width()/24f,b.height()/24f);
         Path q=new Path();
         switch(kind){
+            case "salmon":
+                q.moveTo(3,11);q.cubicTo(5,9,8.5f,4,11.8f,4.6f);q.lineTo(20.6f,8.1f);
+                q.quadTo(23,9.8f,20.8f,12);q.lineTo(12.6f,18.2f);q.quadTo(11,19.5f,8.7f,18.2f);
+                q.lineTo(3.5f,15.7f);q.quadTo(1.5f,14,3,11);g.drawPath(q,p);
+                line(g,3.4f,11.6f,10.4f,15.2f,20.5f,8.8f);line(g,8.5f,7.7f,13.4f,11);line(g,11.5f,5.4f,16.9f,8.8f);break;
+            case "chicken":
+                q.moveTo(3.3f,13);q.cubicTo(5.1f,8.4f,10,4,14,4.7f);q.cubicTo(17.7f,5.4f,19.2f,8.4f,17.5f,11);
+                q.quadTo(14,14.7f,8,16.5f);q.cubicTo(4.7f,18.1f,1.5f,16.4f,3.3f,13);g.drawPath(q,p);
+                line(g,6.2f,13.6f,13.3f,8.5f);q.reset();q.moveTo(12.3f,17.2f);q.quadTo(15,16,18.2f,12.7f);
+                q.quadTo(23.6f,12.3f,20.1f,16.2f);q.lineTo(15,19.5f);q.quadTo(11.9f,20.5f,12.3f,17.2f);g.drawPath(q,p);break;
+            case "kibble":
+                g.drawArc(3,7,21,19,7,166,false,p);g.drawOval(3,9.5f,21,15,p);
+                g.drawRoundRect(5,7.8f,9,11.4f,1,1,p);g.drawRoundRect(10,5.9f,14.3f,10.1f,1.2f,1.2f,p);
+                g.drawRoundRect(15.1f,8,19,11.3f,1,1,p);break;
+            case "hand":
+                q.moveTo(7,20.5f);q.lineTo(3,15.1f);q.quadTo(2.2f,12.6f,4.2f,12.8f);q.lineTo(7,15);
+                q.lineTo(7,7);q.quadTo(8.4f,4.7f,9.5f,7);q.lineTo(9.5f,11);
+                q.lineTo(9.7f,4.8f);q.quadTo(11.4f,2.5f,12.4f,5);q.lineTo(12.4f,10);
+                q.lineTo(12.6f,5.8f);q.quadTo(14.5f,3.6f,15.5f,6.1f);q.lineTo(15.5f,11);
+                q.lineTo(16,8);q.quadTo(17.8f,6.6f,18.2f,9);q.lineTo(18.3f,14.3f);
+                q.quadTo(18.2f,17.3f,16.1f,20.5f);g.drawPath(q,p);break;
+            case "yarn":
+                g.drawCircle(10.6f,10.6f,6.6f,p);g.drawArc(4.3f,4,16.3f,15.8f,204,113,false,p);
+                line(g,5.7f,9.7f,13.3f,15.6f);line(g,5.4f,12.2f,10.3f,16.3f);
+                q.moveTo(14.9f,14.4f);q.cubicTo(16.4f,21.7f,22,13.7f,21,19.8f);g.drawPath(q,p);break;
+            case "postcard":
+                g.drawRoundRect(2.8f,5.1f,21.2f,18.8f,1.6f,1.6f,p);line(g,12.5f,7.8f,12.5f,16);
+                g.drawRect(15.8f,7.5f,18.9f,10.6f,p);line(g,14.6f,13.3f,19,13.3f);line(g,14.6f,15.8f,17.8f,15.8f);
+                line(g,5.2f,14.6f,7.3f,10.7f,10.1f,14.6f);break;
             case "path":
                 g.drawCircle(5,18,2,p);g.drawCircle(18,5.5f,2,p);q.moveTo(8,18);q.cubicTo(25,18,1,7,15,6.2f);g.drawPath(q,p);break;
             case "overview":

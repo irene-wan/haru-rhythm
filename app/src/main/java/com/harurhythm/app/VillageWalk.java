@@ -10,6 +10,7 @@ final class VillageWalk {
     private VillagePaths.Point[] path=new VillagePaths.Point[0];
     private String nextBeat="";
     private int waypoint;private float remaining,arrivalHold,lookAhead;
+    boolean pendingBeat(){return !nextBeat.isEmpty();}
     boolean anticipating(){return walking()&&lookAhead>0;}
     VillageWalk(VillagePaths map,int start){
         this.map=map;VillagePaths.Point p=map.p[start];x=p.x;y=p.y;
@@ -26,8 +27,7 @@ final class VillageWalk {
         float u=x,v=y;for(VillagePaths.Point pt:path){remaining+=map.distance(u,v,pt.x,pt.y);u=pt.x;v=pt.y;}
         if(!continuing)velocity=0;
         if(still||path.length==0){
-            if(path.length!=0){VillagePaths.Point end=path[path.length-1];float dx=end.x-x;
-                if(Math.abs(dx)>.003f)left=dx<0;x=end.x;y=end.y;}
+            if(path.length!=0)landOnLastPaw();
             settle();if(still)finishBeat();return;
         }
         action="walk";elapsed=0;lookAhead=continuing?0:.115f;aim();
@@ -38,7 +38,14 @@ final class VillageWalk {
     private void finishBeat(){if(!nextBeat.isEmpty()){
         action=nextBeat;nextBeat="";elapsed=0;arrivalHold=6f;
     }}
-    void finishWithoutMotion(){if(walking()&&path.length!=0){x=path[path.length-1].x;y=path[path.length-1].y;settle();}finishBeat();}
+    private void landOnLastPaw(){
+        for(int i=path.length-1;i>=waypoint;i--){
+            float prev=i==waypoint?x:path[i-1].x,dx=path[i].x-prev;
+            if(Math.abs(dx)>.002f){left=dx<0;break;}
+        }
+        x=path[path.length-1].x;y=path[path.length-1].y;
+    }
+    void finishWithoutMotion(){if(walking()&&path.length!=0){landOnLastPaw();settle();}finishBeat();}
     void advance(float seconds,float scale){
         if(!Float.isFinite(seconds)||seconds<=0)return;
         // When Android misses a frame, integrate in fixed small steps; a background/resume gap is never simulated.

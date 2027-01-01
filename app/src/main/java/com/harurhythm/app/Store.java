@@ -171,11 +171,13 @@ public final class Store {
     }
 
     public static synchronized void ensureDefaults(Context c) {
+        // A saved list (including an empty list) already represents this installation's choices.
+        // Quiet defaults apply only before the first schedule list exists; updates never rewrite it.
         if(prefs(c).contains(SCHEDULES)) return;
         List<Schedule> defaults=new ArrayList<>();
         defaults.add(new Schedule("med-morning","아침 식후",Schedule.MEDICATION,8,0,false));
         defaults.add(new Schedule("med-evening","저녁 식후",Schedule.MEDICATION,19,0,false));
-        defaults.add(new Schedule("mood-noon","오늘의 기분",Schedule.MOOD,12,0,true));
+        defaults.add(new Schedule("mood-noon","오늘의 기분",Schedule.MOOD,12,0,false));
         defaults.add(new Schedule("sleep-morning","수면 기록",Schedule.SLEEP,9,0,false));
         defaults.add(new Schedule("walk-evening","산책 · 햇빛 기록",Schedule.WALK,18,0,false));
         saveSchedules(c,defaults);

@@ -24,7 +24,10 @@ final class QuickPaper {
     boolean large(){return a.getResources().getConfiguration().fontScale>1.35f;}
     boolean narrow(){return a.getResources().getConfiguration().screenWidthDp<340;}
     TextView text(String s,float size,int color,boolean medium){
-        TextView t=new TextView(a);t.setText(s);t.setTextColor(color);t.setTextSize(size);
+        return style(new TextView(a),s,size,color,medium);
+    }
+    private TextView style(TextView t,String s,float size,int color,boolean medium){
+        t.setText(s);t.setTextColor(color);t.setTextSize(size);
         t.setTypeface(Typeface.create(medium?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
         t.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY);
         if(android.os.Build.VERSION.SDK_INT>=33)t.setLineBreakWordStyle(android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE);
@@ -57,10 +60,43 @@ final class QuickPaper {
     Button quiet(String s,Runnable r){return button(s,Color.TRANSPARENT,SOFT,false,r);}
     // The illustration is a character, not a button or a painted version of the UI.
     TextView heading(String s,int size){
-        TextView t=text(s,size,INK,true);
+        TextView t=large()||narrow()?style(new PhraseTitle(a,s),s,size,INK,true):text(s,size,INK,true);
+        t.setContentDescription(s);
         t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));t.setLetterSpacing(-.035f);
         if(android.os.Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);
         return t;
+    }
+    /** Android can wrap Hangul at any syllable. Keep ordinary short words intact in large type
+     * without reducing the user's font or hard-coding a phone width. Very long tokens still wrap. */
+    private static final class PhraseTitle extends TextView{
+        private final String phrase; private int previousWidth=-1; private float previousSize=-1;
+        PhraseTitle(Activity a,String s){super(a);phrase=s;}
+        @Override protected void onMeasure(int w,int h){
+            int width=View.MeasureSpec.getSize(w)-getCompoundPaddingLeft()-getCompoundPaddingRight();
+            if(MeasureSpec.getMode(w)!=MeasureSpec.UNSPECIFIED&&width>0&&(previousWidth!=width||previousSize!=getTextSize())){
+                previousWidth=width;previousSize=getTextSize();
+                android.text.SpannableString marked=new android.text.SpannableString(phrase);
+                int i=0;
+                while(i<phrase.length()){
+                    while(i<phrase.length()&&Character.isWhitespace(phrase.charAt(i)))i++;
+                    int e=i;while(e<phrase.length()&&!Character.isWhitespace(phrase.charAt(e)))e++;
+                    if(e>i&&Math.ceil(getPaint().measureText(phrase,i,e))<=width)
+                        marked.setSpan(new WholeWord(),i,e,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    i=e;
+                }
+                setText(marked);
+            }
+            super.onMeasure(w,h);
+        }
+    }
+    private static final class WholeWord extends android.text.style.ReplacementSpan{
+        @Override public int getSize(Paint p,CharSequence text,int s,int e,Paint.FontMetricsInt out){
+            if(out!=null)p.getFontMetricsInt(out);
+            return (int)Math.ceil(p.measureText(text,s,e));
+        }
+        @Override public void draw(Canvas c,CharSequence t,int s,int e,float x,int top,int baseline,int bottom,Paint p){
+            c.drawText(t,s,e,x,baseline,p);
+        }
     }
     void hero(LinearLayout parent,String question,String subtitle){
         add(parent,heading(question,24),4);

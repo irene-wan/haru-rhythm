@@ -49,6 +49,30 @@ public class MedicationNotificationTest {
     private void press(Intent i){new MedicationActionReceiver().onReceive(c,i);}
     private void empty(){assertFalse(Store.getDay(c,Store.today()).has("meds"));}
 
+    @Test public void pristineInstallStartsWithAllReminderExamplesOffEvenWhenAndroidPermitsNotifications() {
+        Store.prefs(c).edit().clear().commit();
+        c.getSharedPreferences(ReminderScheduler.PREFS,0).edit().clear().commit();
+        org.robolectric.android.controller.ActivityController<MainActivity> home=org.robolectric.Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            java.util.List<Schedule> items=Store.getSchedules(c);assertEquals(5,items.size());
+            for(Schedule s:items){assertFalse(s.id,s.enabled);assertFalse(ReminderScheduler.showNow(c,s.id));}
+            assertTrue(c.getSharedPreferences(ReminderScheduler.PREFS,0).getStringSet("ids",java.util.Collections.emptySet()).isEmpty());
+            assertTrue(Store.getDays(c,Store.today(),Store.today()).isEmpty());
+        }finally{home.pause().stop().destroy();}
+    }
+    @Test public void packageUpdateKeepsLegacyNoonOptInCustomAlarmAndDiaryByteForByte()throws Exception{
+        java.util.List<Schedule> prior=java.util.Arrays.asList(
+            new Schedule("mood-noon","오늘의 기분",Schedule.MOOD,12,0,true),
+            new Schedule("custom-evening","테스트 저녁",Schedule.MEDICATION,20,25,true),
+            new Schedule("walk-evening","저장된 꺼짐",Schedule.WALK,17,35,false));
+        Store.saveSchedules(c,prior);Store.updateDay(c,Store.today(),new JSONObject().put("energy",2));
+        String schedules=Store.prefs(c).getString("schedules",null),day=Store.prefs(c).getString("day:"+Store.today(),null);
+        new RestartReceiver().onReceive(c,new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        assertEquals(schedules,Store.prefs(c).getString("schedules",null));assertEquals(day,Store.prefs(c).getString("day:"+Store.today(),null));
+        java.util.Set<String> armed=c.getSharedPreferences(ReminderScheduler.PREFS,0).getStringSet("ids",java.util.Collections.emptySet());
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("mood-noon","custom-evening")),armed);
+        Store.saveSchedules(c,java.util.Collections.emptyList());Store.ensureDefaults(c);assertTrue(Store.getSchedules(c).isEmpty());
+    }
     @Test public void nativeActionsAreImmutableAndDoNotRequestTextOrWriteOnDisplay() throws Exception {
         Notification n=posted();empty();
         assertEquals(2,n.actions.length);

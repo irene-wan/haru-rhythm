@@ -66,6 +66,14 @@ public class QuickLetterScreensTest {
                 int w=Math.round(320*density),h=Math.round(520*density);
                 sc.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));
                 sc.layout(0,0,w,sc.getMeasuredHeight());assertTrue(sc.getHeight()<=h);
+                android.widget.TextView heading=(android.widget.TextView)search(sc,v->v instanceof android.widget.TextView&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith("질문 1 / 3. "));
+                assertNotNull(heading);assertEquals("지금 기분은 어때요?",heading.getText().toString());
+                android.text.Layout titleLines=heading.getLayout();assertNotNull(titleLines);
+                for(int line=1;line<titleLines.getLineCount();line++){
+                    int ix=titleLines.getLineStart(line);
+                    assertTrue("Korean question word split at "+ix,ix>0&&(Character.isWhitespace(heading.getText().charAt(ix-1))||Character.isWhitespace(heading.getText().charAt(ix))));
+                }
+
                 for(int n=1;n<=5;n++){
                     final String score="기분, "+n+"점, ";
                     android.widget.Button b=(android.widget.Button)search(sc,v->v instanceof android.widget.Button&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith(score));

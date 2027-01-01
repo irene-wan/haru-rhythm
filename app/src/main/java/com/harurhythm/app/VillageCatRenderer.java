@@ -57,6 +57,17 @@ final class VillageCatRenderer {
         c.drawBitmapMesh(art,BrushTailActing.SEG,BrushTailActing.SEG,vertices,0,null,0,ink);
         c.restoreToCount(save);
     }
+    // The balloon follows the top/front of the registered *painted head*, not the
+    // empty top of a 256x256 transparent atlas cell or the raised tail behind it.
+    // Anchors measured from the alpha contours of the original 20 cels (normalised).
+    private static final float[] FACE_X={.714f,.770f,.768f,.769f,.773f,.773f,.769f,.768f,.771f,.677f,
+        .626f,.607f,.620f,.623f,.645f,.731f,.620f,.722f,.607f,.637f};
+    private static final float[] EAR_Y={.299f,.354f,.354f,.354f,.357f,.352f,.354f,.355f,.357f,.544f,
+        .576f,.273f,.240f,.336f,.471f,.396f,.240f,.492f,.326f,.417f};
+    void paintedHead(PointF out,float cx,float floor,float width,boolean left){
+        int i=Math.max(0,Math.min(19,action.cel));
+        out.set(cx+(left?-1:1)*(FACE_X[i]-.5f)*width,floor+(EAR_Y[i]-GROUND/(float)CELL)*width);
+    }
     void draw(Canvas c,float cx,float floor,float width,int cel,boolean left){
         if(face||atlas==null||c==null||!(width>0)||!Float.isFinite(width))return;
         cel=Math.max(0,Math.min(19,cel));Bitmap art=atlas;

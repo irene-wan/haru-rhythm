@@ -53,10 +53,27 @@ public final class HomeWindowTest {
     @Test public void scheduledPreferenceIsDistinctFromSystemNotificationPermission(){
         Context c=RuntimeEnvironment.getApplication();
         org.robolectric.Shadows.shadowOf((android.app.Application)c).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+        // Explicit synthetic preference, independent of the app's initial default change.
+        java.util.List<Schedule> fixtures=Store.getSchedules(c);
+        for(Schedule item:fixtures)item.enabled=false;
+        Store.saveSchedules(c,fixtures);
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();find(a,"알림 설정",false).performClick();
+        assertNull(match(a.getWindow().getDecorView(),"휴대폰 알림 허용",false));
+        android.widget.CompoundButton pref=(android.widget.CompoundButton)find(a,"오늘의 기분 알림 사용",true);
+        assertFalse(pref.isChecked());pref.performClick();assertTrue(pref.isChecked());
+        assertNotNull(find(a,"휴대폰 알림 허용",false));
         find(a,"12:00  휴대폰 허용 대기",false);find(a,"08:00  꺼짐",false);
         boolean enabled=false;for(Schedule s:Store.getSchedules(c))if("mood-noon".equals(s.id))enabled=s.enabled;
         assertTrue(enabled);
+    }
+    @Test public void homeDistinguishesAPartiallyAnsweredDayFromACompleteCheckIn() throws Exception{
+        Context c=RuntimeEnvironment.getApplication();String day=Store.today();
+        Store.updateDay(c,day,new JSONObject().put("energy",2));
+        org.robolectric.android.controller.ActivityController<MainActivity> ctl=Robolectric.buildActivity(MainActivity.class).setup();
+        try {find(ctl.get(),"오늘 1개 응답",false);assertFalse(Store.getDay(c,day).has("mood"));
+            ctl.pause();Store.updateDay(c,day,new JSONObject().put("mood",4).put("pleasure",1));ctl.resume();
+            find(ctl.get(),"오늘 기록함",false);assertEquals(2,Store.getDay(c,day).getInt("energy"));
+        }finally{ctl.pause().stop().destroy();}
     }
     @Test public void largeCourtyardPaperHasPlayableDestinationButNoFabricatedRecord(){
         Context c=RuntimeEnvironment.getApplication();

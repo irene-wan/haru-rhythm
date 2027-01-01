@@ -124,12 +124,15 @@ public class MainActivity extends Activity {
 
         LinearLayout shelf=u.row();shelf.setGravity(Gravity.CENTER_VERTICAL);shelf.setBackgroundColor(HomeUi.PAPER);
         shelf.setPadding(u.dp(13),u.dp(6),u.dp(13),u.dp(6));
-        boolean mind=today.has("mood")||today.has("energy")||today.has("pleasure");
+        int mindCount=0;
+        for(String axis:new String[]{"mood","energy","pleasure"}){int value=today.optInt(axis,0);if(value>=1&&value<=5)mindCount++;}
+        String mindState=mindCount==0?(largeType()?"세 가지 질문":"기분 · 에너지 · 흥미"):
+            mindCount==3?"오늘 기록함":"오늘 "+mindCount+"개 응답";
         int medCount=0;JSONArray meds=today.optJSONArray("meds");
         if(meds!=null)for(int i=0;i<meds.length();i++){
             JSONObject m=meds.optJSONObject(i);if(m!=null&&("taken".equals(m.optString("status"))||"skipped".equals(m.optString("status"))))medCount++;
         }
-        addShortcut(shelf,"마음 기록",mind?"오늘 기록함":largeType()?"세 가지 질문":"기분 · 에너지 · 흥미","heart",true,
+        addShortcut(shelf,"마음 기록",mindState,"heart",true,
             ()->quick("MOOD","manual_mood","마음 체크인",12));
         View binding=new View(this);binding.setBackgroundColor(HomeUi.LINE);
         shelf.addView(binding,new LinearLayout.LayoutParams(u.dp(1),u.dp(37)));u.space(shelf,5);
@@ -447,27 +450,32 @@ public class MainActivity extends Activity {
         }
         u.space(body,12);TextView title=u.title("알림을 받을 시간",26);u.heading(title);body.addView(title);
         u.space(body,5);
-        String nextText=enabled==0?"받고 싶은 알림만 켜세요. 꺼 둬도 직접 기록할 수 있어요.":
+        boolean canNotify=notificationsAllowed();
+        String nextText=enabled==0?(canNotify?"휴대폰 알림은 허용됐지만 켜 둔 시간은 없어요. 받고 싶은 항목만 켜세요.":
+            "받고 싶은 항목만 켜세요. 알림을 켜지 않아도 직접 기록할 수 있어요.") :
             !notificationsAllowed()?"시간은 저장돼 있어요. 휴대폰 알림을 허용하면 받을 수 있어요.":
             "다음 알림  "+(next.hour*60+next.minute<nowMinute?"내일 ":"오늘 ")+clock(next.hour,next.minute)+"  "+next.label;
         info(body,nextText);u.space(body,13);
+        // Don't ask for a device permission before the person opts into a reminder.
+        if(enabled>0){
         LinearLayout access=u.col();access.setBackground(u.bg(HomeUi.SAGE,16,false));u.pad(access,14,9);
-        if(notificationsAllowed()){
+        if(canNotify){
             LinearLayout bar=u.row();bar.addView(u.icon("bell",HomeUi.LEAF,19),new LinearLayout.LayoutParams(u.dp(19),u.dp(19)));u.space(bar,7);
             u.weight(bar,u.text("휴대폰 알림 켜짐",15,HomeUi.LEAF,true));
             TextView more=u.button(accessOpen?"접기":"자세히",HomeUi.SAGE,HomeUi.LEAF,()->{accessOpen=!accessOpen;redraw();});u.pad(more,4,4);more.setMinWidth(u.dp(48));bar.addView(more);access.addView(bar);
         }else{
-            access.addView(u.text("휴대폰 알림이 꺼져 있어요.",16,HomeUi.INK,true));u.space(access,3);
-            u.space(access,5);
+            access.addView(u.text("휴대폰 알림이 꺼져 있어요.",16,HomeUi.INK,true));u.space(access,8);
             access.addView(u.button("휴대폰 알림 허용",HomeUi.LEAF,Color.WHITE,this::enableNotifications));
         }
-        if(accessOpen&&notificationsAllowed()){
+        if(accessOpen&&canNotify){
             if(Build.VERSION.SDK_INT>=31&&!ReminderScheduler.hasExactAccess(this)){
                 info(access,"현재는 절전 상태에서 알림이 늦을 수 있어요. 원하면 정확한 시각 알림을 허용하세요.");
                 access.addView(u.button("정확한 시각 설정",HomeUi.SAGE,HomeUi.LEAF,this::requestExactTime));
             }else info(access,"켜 둔 항목만 정한 시각에 알려요.");
         }
-        body.addView(access);section("복약 알림");u.divider(body);
+        body.addView(access);
+        }
+        section("복약 알림");u.divider(body);
         boolean any=false;
         for(Schedule s:schedules)if(Schedule.MEDICATION.equals(s.type)){showSchedule(s);any=true;}
         if(!any){u.space(body,8);info(body,"등록한 복약 알림이 없어요.");}

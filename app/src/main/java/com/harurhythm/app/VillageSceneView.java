@@ -29,6 +29,7 @@ public final class VillageSceneView extends View {
     private String quietPlace="";
     private final Rect visible=new Rect();
     private final RectF dest=new RectF();
+    private final PointF captionAnchor=new PointF();
     private final RectF unitPlate=new RectF(0,0,1,1);
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final VillageAtmosphere ink;
@@ -97,7 +98,15 @@ public final class VillageSceneView extends View {
     private boolean eligible(){return ready&&isAttachedToWindow()&&getWindowVisibility()==VISIBLE&&isShown()&&hasWindowFocus()&&!reduced()&&getGlobalVisibleRect(visible)&&!visible.isEmpty();}
     private void stop(){running=false;removeCallbacks(tick);}
     private void refresh(){if(!ready)return;
-        if(reduced()&&actor.walking()){actor.finishWithoutMotion();if(!arrival.isEmpty()){speak(arrival,false);arrival="";}}
+        if(reduced()&&(actor.walking()||actor.pendingBeat())){
+            actor.finishWithoutMotion();
+            if(inspecting()||"water".equals(selected)||!quietPlace.isEmpty())faceLandmark();
+            if(!arrival.isEmpty()){play.event(selected,seconds);speak(arrival,false);arrival="";}
+            else if(!quietPlace.isEmpty()){play.event(quietPlace,seconds);quietPlace="";}
+            else if("water".equals(selected)){removeCallbacks(clearStatic);postDelayed(clearStatic,2200);}
+            if(follow&&!gesture)camera.track(actor.x,actor.y,3f,heroWidth());
+            follow=false;invalidate();
+        }
         if(!eligible())stop();else if(!running){running=true;last=SystemClock.uptimeMillis();postDelayed(tick,FRAME_MS);invalidate();}
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();prefs.registerOnSharedPreferenceChangeListener(watcher);
@@ -199,7 +208,11 @@ public final class VillageSceneView extends View {
         boolean still=reduced();actor.go(goal,pose(id),art.courtyard&&"starter".equals(id)?"listen":"",still);
         if(!actor.walking())faceLandmark();follow=!still;arrival=actor.walking()?line(id):"";
         if(still)camera.track(actor.x,actor.y,2f,heroWidth());
-        speak(actor.walking()?title+"에 가 보자.":line(id),true);
+        if(actor.walking()){
+            // The destination ring and planted turn already acknowledge the tap. Do
+            // not put competing travel text over the thing someone just asked to see.
+            notice="";noticeUntil=0;removeCallbacks(clearStatic);announceForAccessibility(title+"에 가요.");invalidate();
+        }else speak(line(id),true);
         if(listener!=null)listener.onPlaceSelected(id,title);
     }
     private void faceLandmark(){if(Math.abs(landmarkX-actor.x)>.01f)actor.left=landmarkX<actor.x;}
@@ -345,8 +358,12 @@ public final class VillageSceneView extends View {
             ink.selection(c,camera.x(landmarkX),camera.y(landmarkY),density,seconds-placeAt,still);
         c.restoreToCount(save);
         if(seconds<noticeUntil&&!notice.isEmpty()){
-            float x=camera.x(actor.x),y=camera.y(actor.y)-heroWidth()*.90f;
-            ink.speech(c,notice,w,h,x,y);
+            float x=camera.x(actor.x),y=camera.y(actor.y),width=heroWidth();
+            if(art.courtyard&&art.originalIdle!=null&&("idle".equals(actor.action)||actor.anticipating())){
+                float k=camera.world.width()/780f*art.game.scale(actor.y)/art.game.scale(art.game.p[art.game.start].y);
+                captionAnchor.set(x+(actor.left?-67:67)*k,y-274*k);
+            }else cats.paintedHead(captionAnchor,x,y,width,actor.left);
+            ink.speech(c,notice,w,h,captionAnchor.x,captionAnchor.y-7*density);
         }
     }
     private boolean hitBox(String id,float u,float v){

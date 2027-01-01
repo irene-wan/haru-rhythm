@@ -127,6 +127,7 @@ public final class ReportActivity extends Activity {
             body.addView(txt("복용 "+data.taken+"건    /    미복용 기록 "+data.skipped+"건",16,INK,true));space(body,4);
             body.addView(txt("복약 기록 없는 날 "+(data.dayCount-data.medicationDays)+"일. 기록하지 않은 날의 복용 여부는 알 수 없어요.",13,QUIET,false));space(body,20);
             line(body);space(body,14);details=col();body.addView(details);renderDetails();space(body,12);
+            body.addView(txt("복약 날짜는 예정 기록일 기준이에요. 다음 날 복용한 경우 실제 복용일도 표시해요.",12,QUIET,false));
             body.addView(txt("수치는 기록을 되돌아보기 위한 것이며 진단이나 복약 지시가 아니에요.",12,QUIET,false));
         }
         space(body,14);

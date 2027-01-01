@@ -15,7 +15,7 @@ final class VillageCatRenderer {
     private static final int[] PAGE_WIDTH={1536,512},PAGE_HEIGHT={1152,256};
     private static final class Cache {
         final Bitmap[] page=new Bitmap[2],tile=new Bitmap[12];final boolean[] tried=new boolean[2];
-        Bitmap closedStand;
+        Bitmap closedStand;final Bitmap[] attention=new Bitmap[2];
         synchronized Bitmap page(Context c,int id){
             if(tried[id])return page[id];tried[id]=true;
             try(InputStream in=c.getAssets().open(PATHS[id])){
@@ -31,6 +31,58 @@ final class VillageCatRenderer {
             int side=384,col=id%4,row=id/4;
             Bitmap t=Bitmap.createBitmap(b,side*col,side*row,side,side);t.setDensity(Bitmap.DENSITY_NONE);
             return tile[id]=t;
+        }
+        /**
+         * Whole-body attention cel from the approved standing painting and its own
+         * open/closed portrait painting. Both arrived in the original Brush Tail art.
+         * Pin the lower neck to standing coordinates and blend only fur across the
+         * seam (never two heads/pairs of ears). Outside the head patch pixels are
+         * unchanged, including the actual paws, coat and brush-shaped tail.
+         */
+        synchronized Bitmap attention(Context c,boolean blink){
+            int slot=blink?1:0;if(attention[slot]!=null)return attention[slot];
+            Bitmap body=tile(c,0),portrait=page(c,1);if(body==null||portrait==null)return null;
+            final int size=384,left=200;
+            Bitmap face=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(face);Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
+            // Registered in original 384 px atlas coordinates, not at display size.
+            // Neck, ear tips and coat colour follow the original standing model.
+            canvas.drawBitmap(portrait,new Rect(slot*256,0,(slot+1)*256,256),new RectF(176,88,355,242),paint);
+            int[] out=new int[size*size],src=new int[size*size];
+            body.getPixels(out,0,size,0,0,size,size);face.getPixels(src,0,size,0,0,size,size);face.recycle();
+            for(int y=0;y<197;y++){
+                int row=y*size;
+                int s0=left,s1=size-1,b0=left,b1=size-1;
+                // Interpolate the narrow neck silhouette before blending the seam.
+                // The whiskers/face remain untouched; only the neck is registered.
+                float fit=BrushTailActing.ease(177,195,y);
+                if(fit>0f){
+                    while(s0<s1&&(src[row+s0]>>>24)<128)s0++;
+                    while(s1>s0&&(src[row+s1]>>>24)<128)s1--;
+                    while(b0<b1&&(out[row+b0]>>>24)<128)b0++;
+                    while(b1>b0&&(out[row+b1]>>>24)<128)b1--;
+                    if(s1<=s0||b1<=b0)fit=0;
+                }
+                float x0=s0+(b0-s0)*fit,x1=s1+(b1-s1)*fit;
+                float keepBody=BrushTailActing.ease(185,197,y);
+                for(int x=left;x<size;x++){
+                    float sample=fit==0?x:s0+(x-x0)*(s1-s0)/Math.max(1,x1-x0);
+                    int px=(int)Math.floor(sample);float f=sample-px;
+                    int a=px>=0&&px<size?src[row+px]:0,b=px+1>=0&&px+1<size?src[row+px+1]:0;
+                    out[row+x]=mix(mix(a,b,f),out[row+x],keepBody);
+                }
+            }
+            Bitmap built=Bitmap.createBitmap(out,size,size,Bitmap.Config.ARGB_8888);
+            built.setDensity(Bitmap.DENSITY_NONE);attention[slot]=built;return built;
+        }
+        // Interpolate premultiplied colours so translucent silhouette edges stay inked.
+        private static int mix(int a,int b,float q){
+            if(q<=0)return a;if(q>=1)return b;
+            float aa=(a>>>24)*(1-q),bb=(b>>>24)*q,alpha=aa+bb;if(alpha<.5f)return 0;
+            int r=Math.round((((a>>16)&255)*aa+((b>>16)&255)*bb)/alpha);
+            int g=Math.round((((a>>8)&255)*aa+((b>>8)&255)*bb)/alpha);
+            int v=Math.round(((a&255)*aa+(b&255)*bb)/alpha);
+            return (Math.round(alpha)<<24)|(r<<16)|(g<<8)|v;
         }
         synchronized Bitmap closed(Context c){
             if(closedStand!=null)return closedStand;Bitmap stand=tile(c,0);if(stand==null)return null;
@@ -58,8 +110,22 @@ final class VillageCatRenderer {
         if(face||atlas==null||c==null||!(width>0)||!Float.isFinite(width))return;
         BrushTailActing.sample(action,name,seconds,stride,width,reduced);
         int logical=action.cel;
-        if(reduced){draw(c,cx,floor,width,logical,left);return;}
         float t=BrushTailActing.safe(seconds);
+        float gaze=BrushTailActing.gaze(name,t,reduced);
+        if(gaze>0f){
+            boolean closed=BrushTailActing.gazeClosed(name,t,gaze,reduced);
+            Bitmap art=gaze>=.5f?CACHE.attention(app,closed):closed?CACHE.closed(app):CACHE.tile(app,0);
+            if(art!=null){
+                if(reduced){drawAttention(c,art,cx,floor,width,left);return;}
+                int save=c.save();c.translate(cx,floor);c.scale((left?-1:1)*width/CELL,width/CELL);c.translate(-CELL*.5f,-GROUND);
+                action.cel=0;action.paw=0;action.head*=.6f;action.roll*=.5f;
+                action.yaw=gaze>=.5f?gaze-1:gaze;
+                BrushTailActing.mesh(action,vertices);
+                c.drawBitmapMesh(art,BrushTailActing.SEG,BrushTailActing.SEG,vertices,0,null,0,ink);
+                c.restoreToCount(save);return;
+            }
+        }
+        if(reduced){draw(c,cx,floor,width,logical,left);return;}
         if("riseNose".equals(name))t=Math.max(0,.68f-t);
         if("riseRest".equals(name))t=Math.max(0,1.15f-t);
         PaintedIdentity.Transition moving=null;float u=1;
@@ -84,6 +150,10 @@ final class VillageCatRenderer {
             if(art!=null){BrushTailActing.mesh(action,vertices);c.drawBitmapMesh(art,BrushTailActing.SEG,BrushTailActing.SEG,vertices,0,null,0,ink);}
         }
         c.restoreToCount(save);
+    }
+    private void drawAttention(Canvas c,Bitmap art,float cx,float floor,float width,boolean left){
+        float top=floor-width*GROUND/CELL;dest.set(cx-width*.5f,top,cx+width*.5f,top+width);
+        int save=c.save();if(left)c.scale(-1,1,cx,floor);c.drawBitmap(art,null,dest,ink);c.restoreToCount(save);
     }
     void draw(Canvas c,float cx,float floor,float width,int cel,boolean left){
         if(face||atlas==null||c==null||!(width>0)||!Float.isFinite(width))return;

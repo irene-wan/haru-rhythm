@@ -47,8 +47,9 @@ public final class VillageSceneView extends View {
     private int stage=1,decos,walkCount;
     private boolean waterReply;private float waterX,waterY,waterAt;
     private final Runnable clearWater=()->{waterReply=false;invalidate();};
+    private final Runnable greetPurr=()->{if(actor!=null&&"cat".equals(selected)&&"greet".equals(actor.action))sound(true);};
     private void resetWater(){removeCallbacks(clearWater);waterReply=false;}
-    private void cancelCare(){removeCallbacks(clearStillCare);companion.clear();}
+    private void cancelCare(){removeCallbacks(clearStillCare);removeCallbacks(greetPurr);companion.clear();}
     private long last,lastHello=-10_000;
     private final Runnable tick=new Runnable(){public void run(){
         if(!running)return;if(!eligible()){stop();return;}
@@ -122,7 +123,7 @@ public final class VillageSceneView extends View {
         cancelCare();resetWater();prefs.unregisterOnSharedPreferenceChangeListener(watcher);
         if(access!=null)access.removeTouchExplorationStateChangeListener(accessWatcher);
         super.onDetachedFromWindow();}
-    @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);if(ready){if(v)refresh();else {stop();voice.stop();}}}
+    @Override public void onVisibilityAggregated(boolean v){super.onVisibilityAggregated(v);if(ready){if(v)refresh();else {stop();stopVoice();}}}
     @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(v);if(v!=VISIBLE)stopVoice();refresh();}
     @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(!f){stopVoice();finishStroke(false);}refresh();}
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){super.onSizeChanged(w,h,ow,oh);if(ready){camera.update(w,h);post(this::refresh);}}
@@ -138,8 +139,8 @@ public final class VillageSceneView extends View {
     public void zoomBy(float factor){follow=false;camera.zoomAt(factor,getWidth()*.5f,getHeight()*.5f);updateMode();invalidate();}
     // No in-world speech; accessibility announcements describe actions rather than dialogue.
     private void reply(String text){announceForAccessibility(text);invalidate();}
-    private void stopVoice(){if(voice!=null)voice.stop();}
-    private void sound(boolean contented){if(isAttachedToWindow()&&hasWindowFocus()&&getWindowVisibility()==VISIBLE)voice.play(contented);}
+    private void stopVoice(){removeCallbacks(greetPurr);if(voice!=null)voice.stop();}
+    private void sound(boolean contented){if(isAttachedToWindow()&&isShown()&&hasWindowFocus()&&getWindowVisibility()==VISIBLE)voice.play(contented);}
     public void setStrokeCompletedListener(Runnable r){strokeCompleted=r;}
     private void pauseRoam(){idleAfter=seconds+16;}
     /** Game-only response. Entered from the care sheet, never the medication reminder. */
@@ -168,7 +169,7 @@ public final class VillageSceneView extends View {
         }
         lastHello=now;
         cancelCare();clearChip();pauseRoam();selected="cat";arrival="";markUntil=0;actor.greet(left);
-        reply("고양이가 인사해요.");sound(false);
+        reply("고양이가 바라보고 골골거려요.");sound(false);postDelayed(greetPurr,700);
     }
     private boolean available(String id){
         if("starter".equals(id))return true;
@@ -381,7 +382,7 @@ public final class VillageSceneView extends View {
         // the large transparent corners of her padded sprite steal an actual prop tap.
         boolean shared=art.courtyard&&(hitBox("starter",u,v)||hitBox("tea_table",u,v));
         if(catBox&&(!shared||visibleResidentPixel(sx,sy,x,y,w))){
-            greetToward(Math.abs(sx-x)<w*.22f?actor.left:sx<x);return;
+            greetToward(actor.left);return;
         }
         if(pickProp(sx,sy,u,v,false,deck))return;
         boolean starter=art.game.hotspots.containsKey("starter")?hitBox("starter",u,v):

@@ -1,0 +1,3 @@
+# Waterway greeting audio (3.2.6)
+
+The new short, lighter character greeting is an edited CC0 recording, [CatMeow_Small.wav](https://freesound.org/people/ZJ-Davis/sounds/618900/) by ZJ-Davis, verified as a short high-pitched studio-booth meow. The app uses a trimmed 0.65-second clip with modest pitch lift, high-/low-pass filters, level gain, gentle fades, and peak limiting, converted to 44.1 kHz mono Ogg Vorbis. It replaces the previous MBPL meow; the existing purr recording remains unchanged. The sound belongs to the fictional resident and is not a notification or medication cue. No music, speech, new network service, or additional permission is included. Audio remains optional.

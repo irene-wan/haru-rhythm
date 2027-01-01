@@ -43,7 +43,10 @@ public final class ReminderScheduler {
                 long due=prefs.getLong("due:"+s.id,0L);
                 long now=System.currentTimeMillis();
                 // Opening the home screen during an OS-delayed alarm must not silently skip today.
-                boolean armed=!force && due>now-6L*3600*1000 && currentSpec.equals(previous)
+                ZonedDateTime localNow=ZonedDateTime.now();
+                boolean lateEvening=due>0 && due<=now && RhythmTime.overnight(s.type,s.hour,
+                    java.time.Instant.ofEpochMilli(due).atZone(localNow.getZone()).toLocalDate(),localNow);
+                boolean armed=!force && (due>now-6L*3600*1000 || lateEvening) && currentSpec.equals(previous)
                         && alarm(c,s.id,0,PendingIntent.FLAG_NO_CREATE)!=null;
                 if (!armed) scheduleNext(c,s);
                 current.add(s.id);

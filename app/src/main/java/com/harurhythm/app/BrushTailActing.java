@@ -14,8 +14,8 @@ final class BrushTailActing {
     static float clip(float n,float cap){return Math.max(-cap,Math.min(cap,n));}
     static float safe(float n){return Float.isFinite(n)?Math.max(0,n):0;}
     static final class Sample {
-        int cel;float head,tail,counter,ear,breath,load,paw,roll,slide,adjacent; int gaitOther;
-        void clear(){cel=STAND;gaitOther=0;head=tail=counter=ear=breath=load=paw=roll=slide=adjacent=0;}
+        int cel;float head,tail,counter,ear,breath,load,paw,roll,slide,adjacent,yaw; int gaitOther;
+        void clear(){cel=STAND;gaitOther=0;head=tail=counter=ear=breath=load=paw=roll=slide=adjacent=yaw=0;}
     }
     static void sample(Sample p,String a,float seconds,float stride,float width,boolean reduced){
         p.clear();float t=safe(seconds);
@@ -101,6 +101,27 @@ final class BrushTailActing {
         }
     }
 
+    /** A tap turns the same cat's head toward the visitor; the body never flips for attention.
+     * Blinking through the brief head turn masks the visibility change of the far eye.
+     * A still-scene preference gets a single relaxed pose, with no time-dependent transition. */
+    static float gaze(String action,float seconds,boolean reduced){
+        float t=safe(seconds);
+        if("greet".equals(action))return reduced?1f:ease(0,.25f,t)*(1-ease(1.66f,1.99f,t));
+        if("stroke".equals(action))return reduced?1f:ease(0,.22f,t);
+        if("nuzzle".equals(action))return 1f;
+        if("petRelease".equals(action))return reduced?1f:1-ease(.08f,.56f,t);
+        return 0f;
+    }
+    static boolean gazeClosed(String action,float seconds,float facing,boolean reduced){
+        float t=safe(seconds);
+        if(reduced)return true;
+        if(facing>0f&&facing<1f)return true;
+        if("greet".equals(action))return t>=.64f&&t<1.28f;
+        if("stroke".equals(action))return t>.32f&&((t-.32f)%2.8f)<2.0f;
+        if("nuzzle".equals(action))return (t>=.32f&&t<1.44f)||(t>=1.88f&&t<2.54f);
+        return "petRelease".equals(action);
+    }
+
     // Each cel is assigned a physical neck, nose band, tail root and tip hinge.
     // The coordinates are on the model's canonical registration, not image guesses
     // at draw time. Planted feet have zero torso/chest influence.
@@ -176,6 +197,10 @@ final class BrushTailActing {
             float x=256f*i/SEG,y=256f*j/SEG,w=k.head[n],vx=x-p[0],vy=y-p[1];
             vx=clip(vx,47f);vy=clip(vy,58f);
             float dx=w*(co*vx-si*vy),dy=w*(si*vx+co*vy);
+            // Signed local head yaw is damped at the neck; only the head silhouette
+            // moves in the short turn, while the selected atlas cel remains intact.
+            dx-=s.yaw*w*(10f+.22f*vx);
+            dy+=s.yaw*w*2f;
             dx+=s.ear*k.ear[n];dy-=.38f*s.ear*k.ear[n];
             w=k.tail[n];vx=clip(x-p[2],62f);vy=clip(y-p[3],96f);dx+=w*(ct*vx-st*vy);dy+=w*(st*vx+ct*vy);
             w=k.tip[n];vx=clip(x-p[4],38f);vy=clip(y-p[5],43f);dx+=w*(cf*vx-sf*vy);dy+=w*(sf*vx+cf*vy);

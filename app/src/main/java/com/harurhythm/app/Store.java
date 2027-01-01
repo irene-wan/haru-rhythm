@@ -105,16 +105,27 @@ public final class Store {
     /** Writes exactly one status per schedule per target date (not per notification delivery).
      * No minute is stored; a skipped dose has no fabricated hour. */
     public static synchronized void saveMedication(Context c,String day,String scheduleId,String label,int hour,String status) {
+        saveMedication(c,day,scheduleId,label,hour,status,day);
+    }
+
+    /** Explicit actual calendar date; a late evening record stays under its scheduled day. */
+    public static synchronized void saveMedication(Context c,String day,String scheduleId,String label,int hour,String status,String takenDate) {
         if (scheduleId==null || scheduleId.trim().isEmpty()) throw new IllegalArgumentException("복약 항목이 없어요.");
         boolean taken="taken".equals(status);
         if (!taken && !"skipped".equals(status)) throw new IllegalArgumentException("복약 상태를 확인해 주세요.");
         if (taken && (hour<0 || hour>23)) throw new IllegalArgumentException("복약 시간을 확인해 주세요.");
+        LocalDate target=LocalDate.parse(date(day));
+        if(taken) {
+            LocalDate actual=LocalDate.parse(date(takenDate));
+            if(!actual.equals(target) && !actual.equals(target.plusDays(1)))
+                throw new IllegalArgumentException("실제 복용 날짜를 확인해 주세요.");
+        }
         JSONObject current=getDay(c,day);
         int beforeMask=VillageProgress.recordedCategories(current);
         try {
             JSONObject rec=new JSONObject().put("scheduleId",scheduleId)
                     .put("label",label==null?"복약":label).put("status",status);
-            if(taken) rec.put("hour",hour);
+            if(taken) rec.put("hour",hour).put("takenDate",takenDate);
             JSONArray old=current.optJSONArray("meds"), rows=new JSONArray();
             if (old!=null) for(int i=0;i<old.length();i++) {
                 JSONObject r=old.optJSONObject(i);

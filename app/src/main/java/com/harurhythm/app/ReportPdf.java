@@ -77,7 +77,8 @@ final class ReportPdf {
         line("날짜 사이가 비어 있으면 그 항목은 미기록입니다. 수면·활동 시간은 자기보고값입니다.",9,false,MUTED);
         start("날짜별 상세");
         line("날짜별 상세 기록",18,true,DARK);line(ReportData.period(data.start,data.end),11,false,MUTED);
-        line("미기록은 기록이 없다는 뜻입니다. 같은 날 취침과 기상 시각의 차이를 수면으로 가정하지 않습니다.",10,false,MUTED);y+=8;
+        line("미기록은 기록이 없다는 뜻입니다. 같은 날 취침과 기상 시각의 차이를 수면으로 가정하지 않습니다.",10,false,MUTED);
+        line("복약은 예정 기록일 기준이며, 다음 날 복용한 경우 실제 복용일을 함께 표시합니다.",10,false,MUTED);y+=8;
         LocalDate cursor=data.start;
         for(Map.Entry<LocalDate,JSONObject> entry:data.rows.entrySet()){
             LocalDate date=entry.getKey();

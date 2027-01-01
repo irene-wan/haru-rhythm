@@ -28,7 +28,7 @@ import java.util.Locale;
  */
 public class QuickLogActivity extends Activity {
     private QuickPaper u;
-    private String type,date,id,label,noteDraft="",pickerKind="";
+    private String type,date,id,label,noteDraft="",pickerKind="",takenDate;
     private final String[] keys={"mood","energy","pleasure"};
     private final int[] answers={-1,-1,-1};
     private static final String[] TOPICS={"기분","에너지","흥미와 즐거움"};
@@ -38,7 +38,7 @@ public class QuickLogActivity extends Activity {
     private int step,returnStep=-1,bedH=-1,bedM,wakeH=-1,wakeM,sleep=-1,walk=-1,sun=-1,pickerH,pickerM;
     private String editBase="";
     private boolean editMemo;
-    private boolean pm,fromReminder,inMemo,timesOpen,editingExisting,changing,savedNote,elapsedSelected;
+    private boolean pm,fromReminder,inMemo,timesOpen,editingExisting,changing,savedNote,elapsedSelected,medDateChoiceVisible;
     private JSONObject initial;
     private LinearLayout page;
     private EditText memoInput;
@@ -61,7 +61,16 @@ public class QuickLogActivity extends Activity {
         catch(RuntimeException ex){toast("이날 기록을 읽을 수 없어요. 기존 기록은 그대로예요.");finish();return;}
         seed(initial);
         pm=i.getIntExtra("hour",LocalTime.now().getHour())>=12;
-        JSONObject prior=med(initial);if(prior!=null&&prior.has("hour"))pm=prior.optInt("hour")>=12;
+        JSONObject prior=med(initial);
+        takenDate=date;
+        if("MEDICATION".equals(type)){
+            if(prior!=null&&prior.has("hour")){
+                pm=prior.optInt("hour")>=12;
+                takenDate=safeTakenDate(prior.optString("takenDate",date));
+            }else if(i.getBooleanExtra("preferNextDay",false)||overnightAt(java.time.ZonedDateTime.now())){
+                takenDate=safeTakenDate(LocalDate.parse(date).plusDays(1).toString());pm=false;
+            }
+        }
         editingExisting=!fromReminder||prior==null;
         inMemo="NOTE".equals(type);
         if(inMemo&&i.getBooleanExtra("editExistingNote",false)&&!initial.optString("note","").isEmpty())
@@ -69,7 +78,7 @@ public class QuickLogActivity extends Activity {
         if(state!=null){
             editMemo=state.getBoolean("editMemo",editMemo);editBase=state.getString("editBase",editBase);
             step=Math.max(0,Math.min(2,state.getInt("step")));returnStep=Math.max(-1,Math.min(2,state.getInt("returnStep",-1)));int[] ss=state.getIntArray("answers");if(ss!=null&&ss.length==3)System.arraycopy(ss,0,answers,0,3);
-            pm=state.getBoolean("pm",pm);inMemo=state.getBoolean("inMemo",inMemo);noteDraft=state.getString("noteDraft","");
+            pm=state.getBoolean("pm",pm);takenDate=safeTakenDate(state.getString("takenDate",takenDate));inMemo=state.getBoolean("inMemo",inMemo);noteDraft=state.getString("noteDraft","");
             savedNote=state.getBoolean("savedNote");editingExisting=state.getBoolean("editingExisting",editingExisting);
             timesOpen=state.getBoolean("timesOpen");elapsedSelected=state.getBoolean("elapsed");
             bedH=state.getInt("bedH",bedH);bedM=state.getInt("bedM",bedM);wakeH=state.getInt("wakeH",wakeH);wakeM=state.getInt("wakeM",wakeM);
@@ -101,7 +110,7 @@ public class QuickLogActivity extends Activity {
         toast("지난 알림이에요. 기록실에서 날짜를 선택해 주세요.");finish();return false;
     }
     @Override protected void onSaveInstanceState(Bundle b){
-        super.onSaveInstanceState(b);b.putInt("step",step);b.putInt("returnStep",returnStep);b.putIntArray("answers",answers.clone());b.putBoolean("pm",pm);
+        super.onSaveInstanceState(b);b.putInt("step",step);b.putInt("returnStep",returnStep);b.putIntArray("answers",answers.clone());b.putBoolean("pm",pm);b.putString("takenDate",takenDate);
         b.putBoolean("editMemo",editMemo);b.putString("editBase",editBase);
         b.putBoolean("inMemo",inMemo);b.putString("noteDraft",noteDraft);b.putBoolean("savedNote",savedNote);
         b.putBoolean("editingExisting",editingExisting);b.putBoolean("timesOpen",timesOpen);b.putBoolean("elapsed",elapsedSelected);
@@ -208,9 +217,19 @@ public class QuickLogActivity extends Activity {
         if(d==null||id==null)return null;JSONArray rows=d.optJSONArray("meds");if(rows==null)return null;
         for(int j=0;j<rows.length();j++){JSONObject m=rows.optJSONObject(j);if(m!=null&&id.equals(m.optString("scheduleId")))return m;}return null;
     }
-    private static String medState(JSONObject m){if(m==null)return "";return m.optString("status")+":"+m.optInt("hour",-1);}
+    private String medState(JSONObject m){if(m==null)return "";return m.optString("status")+":"+m.optInt("hour",-1)+":"+m.optString("takenDate",date);}
     private static String hour(int h){return (h<12?"오전 ":"오후 ")+(h%12==0?12:h%12)+"시";}
-    private static String medSummary(JSONObject m){return "taken".equals(m.optString("status"))&&m.has("hour")?hour(m.optInt("hour"))+" 복용":"미복용";}
+    private String safeTakenDate(String raw){
+        String next=LocalDate.parse(date).plusDays(1).toString();
+        return next.equals(raw)&&next.compareTo(Store.today())<=0?next:date;
+    }
+    private static String shortDate(String raw){LocalDate d=LocalDate.parse(raw);return d.getMonthValue()+"월 "+d.getDayOfMonth()+"일";}
+    private boolean overnightAt(java.time.ZonedDateTime now){
+        Intent i=getIntent();return (fromReminder||i.getBooleanExtra("overnightEligible",false))
+            && RhythmTime.overnight(type,i.getIntExtra("hour",-1),LocalDate.parse(date),now);
+    }
+    private String medSummary(JSONObject m){return "taken".equals(m.optString("status"))&&m.has("hour")?
+        (date.equals(m.optString("takenDate",date))?"":shortDate(safeTakenDate(m.optString("takenDate",date)))+" ")+hour(m.optInt("hour"))+" 복용":"미복용";}
     private void medPanel(){
         JSONObject m=med(initial);boolean existing=m!=null;
         u.hero(page,"마을 복약 수첩",label,existing?"이날 기록: "+medSummary(m):"먹은 시각을 하나 고르면 바로 남겨요.",u.theme.wash);
@@ -218,12 +237,28 @@ public class QuickLogActivity extends Activity {
             u.add(page,u.primary("기록 수정",()->{editingExisting=true;render(false);}),10);
             noteLink(page);return;
         }
-        if(date.equals(Store.today())&&!existing){
+        String next=LocalDate.parse(date).plusDays(1).toString();
+        medDateChoiceVisible=next.compareTo(Store.today())<=0;
+        if(medDateChoiceVisible){
+            TextView dateHint=u.text(shortDate(date)+" 예정 · 실제 복용 날짜",13,u.theme.muted,true);
+            u.add(page,dateHint,8);
+            LinearLayout days=u.row();
+            boolean afterDay=next.equals(takenDate);
+            Button nominal=u.button(shortDate(date),afterDay?u.theme.wash:u.theme.accent,afterDay?u.theme.ink:Color.WHITE,false,()->{takenDate=date;pm=getIntent().getIntExtra("hour",8)>=12;render(false);});
+            Button following=u.button(shortDate(next),afterDay?u.theme.accent:u.theme.wash,afterDay?Color.WHITE:u.theme.ink,false,()->{takenDate=next;pm=false;render(false);});
+            nominal.setSelected(!afterDay);following.setSelected(afterDay);
+            nominal.setContentDescription(shortDate(date)+" 실제 복용일"+(!afterDay?", 선택됨":""));
+            following.setContentDescription(shortDate(next)+" 실제 복용일"+(afterDay?", 선택됨":""));
+            u.weighted(days,nominal,0);u.weighted(days,following,5);u.add(page,days,5);
+        }
+        if(takenDate.equals(Store.today())&&!existing){
             Button now=u.primary("지금 복용했어요",()->{
-                // A sheet left open across midnight cannot stamp a new hour on yesterday.
                 java.time.ZonedDateTime nowAtTap=java.time.ZonedDateTime.now();
-                if(!date.equals(nowAtTap.toLocalDate().toString())){toast("날짜가 바뀌었어요. 실제 복용한 시각을 골라 주세요.");render(false);return;}
-                saveMed(nowAtTap.getHour(),"taken");
+                String actual=nowAtTap.toLocalDate().toString();
+                if(!takenDate.equals(actual) && !overnightAt(nowAtTap)){
+                    toast("날짜가 바뀌었어요. 실제 복용 날짜와 시각을 골라 주세요.");render(false);return;
+                }
+                saveMed(nowAtTap.getHour(),"taken",actual);
             });u.add(page,now,9);
         }
         LinearLayout halves=u.row();Button am=u.button("오전",!pm?u.theme.accent:u.theme.wash,!pm?Color.WHITE:u.theme.ink,false,()->{pm=false;render(false);});
@@ -231,19 +266,19 @@ public class QuickLogActivity extends Activity {
         am.setSelected(!pm);after.setSelected(pm);u.weighted(halves,am,0);u.weighted(halves,after,5);u.add(page,halves,10);
         android.content.res.Configuration cfg=getResources().getConfiguration();
         if(!u.large()&&cfg.screenWidthDp>=330&&cfg.screenHeightDp>=620){
-            int recorded=existing&&"taken".equals(m.optString("status"))?m.optInt("hour",-1):-1;
+            int recorded=existing&&"taken".equals(m.optString("status"))&&takenDate.equals(m.optString("takenDate",date))?m.optInt("hour",-1):-1;
             u.add(page,new QuickClock(this,u,pm,recorded,h->saveMed(h,"taken")),5);
         }else {
         int cols=u.large()?3:4;LinearLayout row=null;
         for(int n=1;n<=12;n++){
             final int h=RhythmTime.hour24(n,pm);int col=(n-1)%cols;if(col==0){row=u.row();u.add(page,row,5);}
-            boolean selected=existing&&"taken".equals(m.optString("status"))&&m.optInt("hour",-1)==h;
+            boolean selected=existing&&"taken".equals(m.optString("status"))&&takenDate.equals(m.optString("takenDate",date))&&m.optInt("hour",-1)==h;
             Button b=u.button(n+"시"+(selected?" ✓":""),selected?u.theme.wash:QuickPaper.MILK,u.theme.ink,true,()->saveMed(h,"taken"));
             b.setSelected(selected);b.setContentDescription(hour(h)+" 복용 기록"+(selected?", 이미 선택됨":""));u.weighted(row,b,col==0?0:5);
         }}
         LinearLayout foot=u.row();u.weighted(foot,u.quiet("미복용 기록",()->{
             if(existing&&"taken".equals(m.optString("status")))new AlertDialog.Builder(this)
-                .setTitle("미복용으로 바꿀까요?").setMessage("이날 기록한 "+hour(m.optInt("hour"))+" 복용 시각이 지워져요.")
+                .setTitle("미복용으로 바꿀까요?").setMessage("이날 기록한 "+medSummary(m)+" 시각이 지워져요.")
                 .setNegativeButton("그대로 두기",null).setPositiveButton("미복용으로 변경",(d,w)->saveMed(-1,"skipped")).show();
             else saveMed(-1,"skipped");
         }),0);u.weighted(foot,u.quiet("메모 추가",()->{inMemo=true;render(false);focusMemo();}),5);u.add(page,foot,3);
@@ -257,18 +292,28 @@ public class QuickLogActivity extends Activity {
             JSONObject current=Store.getDay(this,date);
             if(!medState(med(current)).equals(medState(med(initial)))){conflict(current);return;}
             Store.removeMedication(this,date,id);
-            if(date.equals(Store.today()))AlarmReceiver.invalidate(this,id);
+            AlarmReceiver.invalidateOccurrence(this,id,date);
         }finishSaved("이날 복약 기록을 지웠어요.");}
         catch(RuntimeException ex){saveFailure();}
     }
     private void saveMed(int h,String status){
+        // A number tap on a sheet left open from before midnight must not silently
+        // claim that an actual next-day hour occurred on the previous day.
+        if("taken".equals(status)&&!medDateChoiceVisible&&takenDate.equals(date)
+                && LocalDate.parse(date).plusDays(1).toString().equals(Store.today())){
+            if(overnightAt(java.time.ZonedDateTime.now())){takenDate=Store.today();pm=false;}
+            toast("날짜가 바뀌었어요. 실제 복용 날짜와 시각을 확인해 주세요.");render(false);return;
+        }
+        saveMed(h,status,takenDate);
+    }
+    private void saveMed(int h,String status,String actual){
         if(changing||!freshReminder())return;changing=true;
         try{synchronized(Store.class){
             JSONObject current=Store.getDay(this,date);
             if(!medState(med(current)).equals(medState(med(initial)))){conflict(current);return;}
-            Store.saveMedication(this,date,id,label,h,status);
+            Store.saveMedication(this,date,id,label,h,status,actual);
         }
-        finishSaved("taken".equals(status)?hour(h)+" 복용으로 기록했어요.":"미복용으로 기록했어요.");
+        finishSaved("taken".equals(status)?(!date.equals(actual)?shortDate(date)+" 예정 · "+shortDate(actual)+" ":"")+hour(h)+" 복용으로 기록했어요.":"미복용으로 기록했어요.");
         }catch(RuntimeException e){saveFailure();}
     }
     private static String duration(int n){
@@ -496,7 +541,7 @@ public class QuickLogActivity extends Activity {
     private static void put(JSONObject j,String k,int n){try{j.put(k,n);}catch(JSONException ex){throw new IllegalArgumentException(ex);}}
     private void conflict(JSONObject current){
         changing=false;initial=current;seed(current);Arrays.fill(answers,-1);step=0;returnStep=-1;elapsedSelected=false;
-        JSONObject m=med(current);if(m!=null&&m.has("hour"))pm=m.optInt("hour")>=12;
+        JSONObject m=med(current);if(m!=null&&m.has("hour")){pm=m.optInt("hour")>=12;takenDate=safeTakenDate(m.optString("takenDate",date));}
         editingExisting=!fromReminder||m==null;render(false);
         new AlertDialog.Builder(this).setTitle("사이에 기록이 바뀌었어요").setMessage("새 기록을 불러왔어요. 확인하고 다시 골라 주세요.")
             .setPositiveButton("확인",null).show();

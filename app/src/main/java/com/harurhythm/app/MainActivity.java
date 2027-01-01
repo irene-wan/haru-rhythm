@@ -389,15 +389,25 @@ public class MainActivity extends Activity {
             }
         });
     }
-    private void chooseMedication(){
+    private void chooseMedication(){chooseMedication(java.time.ZonedDateTime.now());}
+    void chooseMedication(java.time.ZonedDateTime now){
         List<Schedule> meds=new ArrayList<>();for(Schedule s:Store.getSchedules(this))if(Schedule.MEDICATION.equals(s.type))meds.add(s);
-        if(meds.size()==1){Schedule only=meds.get(0);quick("MEDICATION",only.id,only.label,only.hour);return;}
-        FieldSheet sheet=new FieldSheet("어떤 복약 기록인가요?",meds.isEmpty()?"나에게 맞는 복약 항목을 먼저 만들어 주세요.":"기록할 항목을 고르면 시간 선택창이 열려요.");
+        String yesterday=now.toLocalDate().minusDays(1).toString();
+        List<Schedule> late=new ArrayList<>();
+        for(Schedule med:meds)if(RhythmTime.overnight(med.type,med.hour,LocalDate.parse(yesterday),now)
+                && !AlarmReceiver.medicationRecorded(this,yesterday,med.id))late.add(med);
+        if(meds.size()==1&&late.isEmpty()){Schedule only=meds.get(0);quick("MEDICATION",only.id,only.label,only.hour);return;}
+        FieldSheet sheet=new FieldSheet("어떤 복약 기록인가요?",meds.isEmpty()?"나에게 맞는 복약 항목을 먼저 만들어 주세요.":
+                late.isEmpty()?"기록할 항목을 고르면 시간 선택창이 열려요.":"어제 저녁 예정 기록도 오늘 새벽 시각으로 남길 수 있어요.");
+        for(Schedule med:late){
+            sheet.row("pill","어제 · "+med.label,"전날 예정 기록 · 실제 복용일은 오늘","기록",true,
+                ()->{sheet.dialog.dismiss();quickForDate("MEDICATION",med.id,med.label,med.hour,yesterday,true,true);});
+        }
         if(meds.isEmpty())sheet.row("plus","복약 항목 만들기","","추가",true,()->{sheet.dialog.dismiss();showPage(true);editSchedule(null);});
         else{Map<String,JSONObject> logs=new HashMap<>();JSONArray entries=Store.getDay(this,Store.today()).optJSONArray("meds");
             if(entries!=null)for(int i=0;i<entries.length();i++){JSONObject o=entries.optJSONObject(i);if(o!=null)logs.put(o.optString("scheduleId"),o);}
             for(Schedule med:meds){JSONObject recorded=logs.get(med.id);
-                sheet.row("pill",med.label,recorded!=null?medSummary(recorded):"예정 "+clock(med.hour,med.minute),recorded!=null?"수정":"선택",true,()->{sheet.dialog.dismiss();quick("MEDICATION",med.id,med.label,med.hour);});}
+                sheet.row("pill",med.label,(late.isEmpty()?"":"오늘 · ")+(recorded!=null?medSummary(recorded,Store.today()):"예정 "+clock(med.hour,med.minute)),recorded!=null?"수정":"선택",true,()->{sheet.dialog.dismiss();quick("MEDICATION",med.id,med.label,med.hour);});}
         }
         sheet.open();
     }
@@ -442,8 +452,8 @@ public class MainActivity extends Activity {
         List<Schedule> schedules=Store.getSchedules(this);int medCount=0;
         for(Schedule s:schedules){if(!Schedule.MEDICATION.equals(s.type))continue;
             JSONObject m=meds.remove(s.id);String caption=m==null?s.label:m.optString("label",s.label);
-            recordRow("pill",caption,m==null?(s.enabled?"복약 기록 없음":"복약 기록 없음 · 알림 꺼짐"):medSummary(m),m==null?"기록":"수정",()->quick("MEDICATION",s.id,caption,s.hour));medCount++;}
-        for(JSONObject m:meds.values()){String n=m.optString("label","복약");recordRow("pill",n,medSummary(m),"수정",()->quick("MEDICATION",m.optString("scheduleId"),n,m.optInt("hour",8)));medCount++;}
+            recordRow("pill",caption,m==null?(s.enabled?"복약 기록 없음":"복약 기록 없음 · 알림 꺼짐"):medSummary(m,date),m==null?"기록":"수정",()->quick("MEDICATION",s.id,caption,s.hour));medCount++;}
+        for(JSONObject m:meds.values()){String n=m.optString("label","복약");recordRow("pill",n,medSummary(m,date),"수정",()->quick("MEDICATION",m.optString("scheduleId"),n,m.optInt("hour",8)));medCount++;}
         if(medCount==0)recordRow("pill","복약 항목","내 복약 시간에 맞춰 추가해요.","추가",()->editSchedule(null));
         String sleep=day.has("sleepMinutes")?duration(day.optInt("sleepMinutes")):"";
         if(day.has("bedHour")||day.has("wakeHour")){
@@ -465,7 +475,13 @@ public class MainActivity extends Activity {
         u.click(f,HomeUi.PAPER,12,()->move(previous?-1:1));f.setEnabled(enabled);f.setAlpha(enabled?1f:.35f);return f;
     }
     private static String scoreText(JSONObject day,String key){return day.has(key)?day.optInt(key)+"/5":"미기록";}
-    private String medSummary(JSONObject m){return "skipped".equals(m.optString("status"))?"미복용으로 기록":"taken".equals(m.optString("status"))&&m.has("hour")?hourText(m.optInt("hour"))+" 복용":"복약 기록 없음";}
+    private String medSummary(JSONObject m,String scheduledDate){
+        if("skipped".equals(m.optString("status")))return "미복용으로 기록";
+        if(!"taken".equals(m.optString("status"))||!m.has("hour"))return "복약 기록 없음";
+        String actual=m.optString("takenDate",scheduledDate),prefix="";
+        if(!scheduledDate.equals(actual))try{prefix=LocalDate.parse(actual).format(DateTimeFormatter.ofPattern("M월 d일",Locale.KOREAN))+" ";}catch(java.time.DateTimeException ignored){}
+        return prefix+hourText(m.optInt("hour"))+" 복용";
+    }
     private void recordRow(String icon,String title,String summary,String action,Runnable call){
         LinearLayout row=u.row();row.setMinimumHeight(u.dp(62));u.pad(row,2,9);
         FrameLayout iconPatch=new FrameLayout(this);int patch="moon".equals(icon)?HomeUi.LILAC:"sun".equals(icon)?HomeUi.HONEY:"note".equals(icon)?HomeUi.ROSE:HomeUi.SAGE;
@@ -496,7 +512,15 @@ public class MainActivity extends Activity {
     private void setDate(LocalDate d){date=d.toString();followToday=date.equals(Store.today());yHome=0;draw();}
     private void pickDate(){LocalDate d=LocalDate.parse(date);DatePickerDialog picker=new DatePickerDialog(this,(v,y,m,dd)->setDate(LocalDate.of(y,m+1,dd)),d.getYear(),d.getMonthValue()-1,d.getDayOfMonth());picker.getDatePicker().setMaxDate(System.currentTimeMillis());picker.show();}
     private void quick(String type,String id,String label,int hour){
-        Intent i=new Intent(this,QuickLogActivity.class);i.putExtra("type",type);i.putExtra("date",village?Store.today():date);i.putExtra("scheduleId",id);i.putExtra("label",label);i.putExtra("hour",hour);startActivity(i);
+        quickForDate(type,id,label,hour,village?Store.today():date,
+            RhythmTime.overnightEligible(type,hour));
+    }
+    private void quickForDate(String type,String id,String label,int hour,String scheduledDate,boolean overnightEligible){
+        quickForDate(type,id,label,hour,scheduledDate,overnightEligible,false);
+    }
+    private void quickForDate(String type,String id,String label,int hour,String scheduledDate,boolean overnightEligible,boolean preferNextDay){
+        Intent i=new Intent(this,QuickLogActivity.class);i.putExtra("type",type);i.putExtra("date",scheduledDate);i.putExtra("scheduleId",id);i.putExtra("label",label);i.putExtra("hour",hour);
+        i.putExtra("overnightEligible",overnightEligible);i.putExtra("preferNextDay",preferNextDay);startActivity(i);
     }
     private void openReport(){startActivity(new Intent(this,ReportActivity.class).putExtra("endDate",village?Store.today():date));}
     private static String clock(int h,int m){return String.format(Locale.KOREAN,"%02d:%02d",h,m);}

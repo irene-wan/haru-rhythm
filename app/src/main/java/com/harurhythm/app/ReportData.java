@@ -89,7 +89,11 @@ final class ReportData {
         for(int i=0;i<meds.length();i++){
             JSONObject m=meds.optJSONObject(i);if(m==null)continue;
             String s=m.optString("status","");int h=m.optInt("hour",-1);
-            String value="taken".equals(s)?("복용"+(h>=0&&h<24?" "+h+"시":"")):"skipped".equals(s)?"미복용":"미기록";
+            String target=row.optString("date",""),actual=m.optString("takenDate",target),when="";
+            if(!target.equals(actual))try{
+                LocalDate d=LocalDate.parse(actual);when=" "+d.getMonthValue()+"월 "+d.getDayOfMonth()+"일";
+            }catch(java.time.DateTimeException ignored){}
+            String value="taken".equals(s)?("복용"+when+(h>=0&&h<24?" "+h+"시":"")):"skipped".equals(s)?"미복용":"미기록";
             String label=m.isNull("label")?"복약":m.optString("label","복약").trim();
             lines.add((label.isEmpty()?"복약":label)+" · "+value);
         }

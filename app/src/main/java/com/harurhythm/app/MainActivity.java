@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         scroll=null;body=null;
         if(village){renderVillage();}else{
         LinearLayout head=u.row();u.pad(head,20,4);head.setMinimumHeight(u.dp(54));
-        TextView brand=u.title(settings?"알림":"기록장",23);u.heading(brand);u.weight(head,brand);
+        TextView brand=u.title(settings?"알림을 받을 시간":"기록장",23);u.heading(brand);u.weight(head,brand);
         if(!settings){
             TextView history=u.button("기록 찾기",HomeUi.PAPER,HomeUi.LEAF,this::showHistory);
             u.startIcon(history,"calendar",HomeUi.LEAF,18,6);u.pad(history,8,3);head.addView(history);
@@ -118,19 +118,22 @@ public class MainActivity extends Activity {
         u.heading(placeName);location.addView(placeName);hud.addView(location,new LinearLayout.LayoutParams(-2,-2));
         View space=new View(this);hud.addView(space,new LinearLayout.LayoutParams(0,1,1));
         TextView tools=u.button("마을 수첩",0xf8faf7ed,HomeUi.LEAF,()->showFieldGuide(scene));
-        tools.setTextSize(14);u.pad(tools,11,4);u.startIcon(tools,"map-fold",HomeUi.LEAF,17,6);
+        tools.setTextSize(14);tools.setMinWidth(u.dp(88));u.pad(tools,11,4);u.startIcon(tools,"map-fold",HomeUi.LEAF,17,6);
         tools.setContentDescription("마을 수첩, 둘러보기와 꾸미기");
         // The artist's two quiet corners remain the HUD. Once the player has a leaf,
         // the notebook gains a real, permanent bookmark to the decoration shelf.
-        LinearLayout pocket=u.col();pocket.setGravity(Gravity.END);pocket.addView(tools);
+        LinearLayout pocket=u.col();pocket.setGravity(Gravity.END);
+        // Children of a wrap-content column must size to their own text; matching the
+        // column here lets an Android two-pass measure size both actions to the 1px spacer.
+        pocket.addView(tools,new LinearLayout.LayoutParams(-2,-2));
         if(state.earned>0){
             TextView leaves=u.button("잎사귀 "+state.available+"장",0xf7faf7ed,HomeUi.LEAF,this::showDecorations);
-            leaves.setTextSize(13);leaves.setIncludeFontPadding(false);u.pad(leaves,9,3);
+            leaves.setTextSize(13);leaves.setMinWidth(u.dp(88));leaves.setIncludeFontPadding(false);u.pad(leaves,9,3);
             u.startIcon(leaves,"leaf",HomeUi.LEAF,15,4);
             leaves.setContentDescription("잎사귀 "+state.available+"장, 마을 꾸미기 열기");
-            u.space(pocket,3);pocket.addView(leaves);
+            u.space(pocket,3);pocket.addView(leaves,new LinearLayout.LayoutParams(-2,-2));
         }
-        hud.addView(pocket);
+        hud.addView(pocket,new LinearLayout.LayoutParams(-2,-2));
         map.addView(hud,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
 
         LinearLayout shelf=u.row();shelf.setGravity(Gravity.CENTER_VERTICAL);shelf.setBackgroundColor(HomeUi.CARD);
@@ -199,7 +202,7 @@ public class MainActivity extends Activity {
         }else if(!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("world_hint_seen_v33",false)){
             showBriefly(hint,7500,defaultAction);getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("world_hint_seen_v33",true).apply();
         }
-        seenEarned=state.earned;
+        defaultAction.run();seenEarned=state.earned;
     }
     private void showBriefly(View hint,int ms,Runnable onEnd){
         hint.setVisibility(View.VISIBLE);
@@ -555,7 +558,6 @@ public class MainActivity extends Activity {
             enabled++;java.time.ZonedDateTime due=RhythmTime.next(now,s.hour,s.minute);
             if(nextDue==null||due.isBefore(nextDue)){nextDue=due;next=s;}
         }
-        u.space(body,12);TextView title=u.title("알림을 받을 시간",26);u.heading(title);body.addView(title);
         u.space(body,5);
         boolean canNotify=notificationsAllowed();
         // State is legible before the first switch. Scheduling and OS delivery permission
@@ -563,31 +565,29 @@ public class MainActivity extends Activity {
         String headline=enabled==0?"다음 알림 없음":!canNotify?"휴대폰 허용 대기":
                 (nextDue.toLocalDate().equals(now.toLocalDate())?"오늘 ":"내일 ")+clock(nextDue.getHour(),nextDue.getMinute())+"  "+next.label;
         LinearLayout dispatch=u.col();dispatch.setPadding(u.dp(12),u.dp(8),u.dp(12),u.dp(9));
-        dispatch.setBackground(new HomeJournalMargin(this,HomeUi.SAGE,HomeUi.LEAF));
-        TextView cue=u.text(enabled>0&&canNotify?"다음 알림":"알림 상태",12,HomeUi.QUIET,false);dispatch.addView(cue);
+        dispatch.setBackground(new HomeJournalMargin(this,enabled==0?HomeUi.CARD:HomeUi.SAGE,HomeUi.LEAF));
+        if(enabled>0&&canNotify)dispatch.addView(u.text("다음 알림",12,HomeUi.QUIET,false));
         TextView nextState=u.text(headline,18,HomeUi.INK,true);nextState.setFontFeatureSettings("tnum");dispatch.addView(nextState);
-        info(dispatch,enabled==0?"받고 싶은 항목만 켜세요. 직접 기록은 언제든 가능해요.":
+        info(dispatch,enabled==0?"원하는 알림만 켜세요. 직접 기록은 언제든 가능해요.":
                 !canNotify?"시간은 저장됐지만 아직 알림이 울리지는 않아요.":"켜 둔 시간 "+enabled+"개 중 가장 가까운 일정이에요.");
-        body.addView(dispatch);u.space(body,8);
-        // Don't ask for a device permission before the person opts into a reminder.
+        // Share the dispatch slip with its single relevant action instead of a second
+        // permission card repeating the same state. A fresh install never gets this prompt.
         if(enabled>0){
-        LinearLayout access=u.col();access.setBackground(u.bg(HomeUi.SAGE,16,false));u.pad(access,14,9);
         if(canNotify){
             LinearLayout bar=u.row();bar.addView(u.icon("bell",HomeUi.LEAF,19),new LinearLayout.LayoutParams(u.dp(19),u.dp(19)));u.space(bar,7);
             u.weight(bar,u.text("휴대폰 알림 켜짐",15,HomeUi.LEAF,true));
-            TextView more=u.button(accessOpen?"접기":"자세히",HomeUi.SAGE,HomeUi.LEAF,()->{accessOpen=!accessOpen;redraw();});u.pad(more,4,4);more.setMinWidth(u.dp(48));bar.addView(more);access.addView(bar);
+            TextView more=u.button(accessOpen?"접기":"자세히",HomeUi.SAGE,HomeUi.LEAF,()->{accessOpen=!accessOpen;redraw();});u.pad(more,4,4);more.setMinWidth(u.dp(48));bar.addView(more);dispatch.addView(bar);
         }else{
-            access.addView(u.text("휴대폰 알림이 꺼져 있어요.",16,HomeUi.INK,true));u.space(access,8);
-            access.addView(u.button("휴대폰 알림 허용",HomeUi.LEAF,Color.WHITE,this::enableNotifications));
+            u.space(dispatch,8);dispatch.addView(u.button("휴대폰 알림 허용",HomeUi.LEAF,Color.WHITE,this::enableNotifications));
         }
         if(accessOpen&&canNotify){
             if(Build.VERSION.SDK_INT>=31&&!ReminderScheduler.hasExactAccess(this)){
-                info(access,"현재는 절전 상태에서 알림이 늦을 수 있어요. 원하면 정확한 시각 알림을 허용하세요.");
-                access.addView(u.button("정확한 시각 설정",HomeUi.SAGE,HomeUi.LEAF,this::requestExactTime));
-            }else info(access,"켜 둔 항목만 정한 시각에 알려요.");
+                info(dispatch,"절전 상태에서는 알림이 늦을 수 있어요. 원하면 정확한 시각 알림을 허용하세요.");
+                dispatch.addView(u.button("정확한 시각 설정",HomeUi.SAGE,HomeUi.LEAF,this::requestExactTime));
+            }else info(dispatch,"켜 둔 항목만 정한 시각에 알려요.");
         }
-        body.addView(access);
         }
+        body.addView(dispatch);
         section("복약 알림");u.divider(body);
         boolean any=false;
         for(Schedule s:schedules)if(Schedule.MEDICATION.equals(s.type)){showSchedule(s);any=true;}

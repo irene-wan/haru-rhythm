@@ -5,6 +5,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.MotionEvent;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.graphics.Rect;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -95,5 +99,64 @@ public class FieldbookJourneyTest {
             assertNotNull(desc(root,"저녁 식후, 복약 기록 없음, 기록"));
             tap(root,"알림 설정");shown(root,"다음 알림 없음");assertEquals(before,Store.getDay(c,day).toString());
         }finally{ctl.pause().stop().destroy();}
+    }
+
+    /** An accessibility node can advertise a label while its real view is only one
+     * pixel wide. Check the intersection and dispatch a finger tap through the root. */
+    private static void touch(View root,View target){
+        Rect r=new Rect();float d=target.getResources().getDisplayMetrics().density;
+        assertTrue("Control must actually intersect the viewport",target.isShown()&&target.getGlobalVisibleRect(r));
+        assertEquals("Control must not be horizontally clipped",target.getWidth(),r.width(),1);
+        assertTrue("Real target must be at least 48×48 dp: "+r,r.width()>=48*d-1&&r.height()>=48*d-1);
+        int[] origin=new int[2],at=new int[2];root.getLocationOnScreen(origin);target.getLocationOnScreen(at);
+        float x=at[0]-origin[0]+target.getWidth()*.5f,y=at[1]-origin[1]+target.getHeight()*.5f;
+        assertTrue(x>=0&&x<root.getWidth()&&y>=0&&y<root.getHeight());long when=SystemClock.uptimeMillis();
+        MotionEvent down=MotionEvent.obtain(when,when,MotionEvent.ACTION_DOWN,x,y,0);
+        MotionEvent up=MotionEvent.obtain(when,when+24,MotionEvent.ACTION_UP,x,y,0);
+        try{assertTrue(root.dispatchTouchEvent(down));assertTrue(root.dispatchTouchEvent(up));}
+        finally{down.recycle();up.recycle();}
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200));
+    }
+    private void quietReturn(int width,int height,float scale)throws Exception{
+        Context c=RuntimeEnvironment.getApplication();RuntimeEnvironment.setFontScale(scale);
+        c.getSharedPreferences("ui",0).edit().putBoolean("world_hint_seen_v33",true).putBoolean("scene_motion",false).commit();
+        ActivityController<MainActivity> ctl=Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            MainActivity a=ctl.get();String now=Store.today();
+            View before=a.findViewById(android.R.id.content);measure(before,width,height);tap(before,"마음 기록");
+            Intent open=Shadows.shadowOf(a).getNextStartedActivity();assertEquals("MOOD",open.getStringExtra("type"));
+            ctl.pause();Store.updateDay(c,now,new JSONObject().put("mood",2).put("energy",4).put("pleasure",3));ctl.resume();
+            View home=a.findViewById(android.R.id.content);measure(home,width,height);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(9));measure(home,width,height);
+            assertNull(HomeTestActions.text(home,"잎사귀 +1"));
+            View guide=shown(home,"마을 수첩"),leaves=shown(home,"잎사귀 1장");
+            touch(home,guide);Dialog g=ShadowDialog.getLatestDialog();assertTrue(g.isShowing());shown(g.getWindow().getDecorView(),"풍경 바꾸기");g.dismiss();
+            touch(home,leaves);Dialog d=ShadowDialog.getLatestDialog();assertTrue(d.isShowing());shown(d.getWindow().getDecorView(),"꽃밭");d.dismiss();
+            touch(home,leaves);Dialog reopened=ShadowDialog.getLatestDialog();assertTrue(reopened.isShowing());reopened.dismiss();
+            assertEquals(1,VillageProgress.snapshot(c).available);assertEquals(3,Store.getDay(c,now).getInt("pleasure"));
+        }finally{ctl.pause().stop().destroy();RuntimeEnvironment.setFontScale(1f);}
+    }
+    @Test public void earnedBookmarkReallyAcceptsAFingerAfterReceiptExpires() throws Exception{
+        quietReturn(360,780,1f);
+    }
+    @Test @Config(qualifiers="ko-rKR-w320dp-h640dp-xhdpi")
+    public void earnedBookmarkAndGuideBothReallyAcceptAFingerAtLargeType() throws Exception{
+        quietReturn(320,640,1.4f);
+    }
+    @Test @Config(qualifiers="ko-rKR-w320dp-h640dp-xhdpi")
+    public void compactJournalDateSpreadIsTapSizedAndTruthfulBeforeAndAfterTheTouch() throws Exception{
+        Context c=RuntimeEnvironment.getApplication();RuntimeEnvironment.setFontScale(1.6f);LocalDate past=LocalDate.now().minusDays(4);
+        Store.updateDay(c,past.toString(),new JSONObject().put("walkMinutes",0));
+        ActivityController<MainActivity> ctl=Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            View root=ctl.get().findViewById(android.R.id.content);
+            View journal=desc(root,"하루 기록");assertNotNull(journal);journal.performClick();measure(root,320,640);
+            String label=past.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일 E요일",Locale.KOREAN))+", 기록 있음";
+            View page=desc(root,label);assertNotNull(label,page);touch(root,page);measure(root,320,640);
+            assertTrue(desc(root,label+", 선택됨").isSelected());View actual=shown(root,"남긴 기록   산책");
+            View missing=shown(root,"아직 없음   마음 · 복약 · 수면 · 햇빛");Rect r=new Rect();
+            assertTrue(actual.getGlobalVisibleRect(r));assertEquals(actual.getWidth(),r.width());assertTrue(missing.getGlobalVisibleRect(r));
+            assertEquals(missing.getWidth(),r.width());assertEquals(0,Store.getDay(c,past.toString()).getInt("walkMinutes"));
+        }finally{ctl.pause().stop().destroy();RuntimeEnvironment.setFontScale(1f);}
     }
 }

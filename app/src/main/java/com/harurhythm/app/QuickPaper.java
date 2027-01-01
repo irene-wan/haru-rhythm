@@ -49,7 +49,10 @@ final class QuickPaper {
     void separator(LinearLayout parent,int gap){View line=new View(a);line.setBackgroundColor(EDGE);line.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(1));p.topMargin=dp(gap);parent.addView(line,p);}
     Button button(String title,int bg,int fg,boolean border,Runnable onTap){
-        Button b=new Button(a);b.setAllCaps(false);b.setLetterSpacing(0);b.setText(title);b.setTextColor(fg);b.setTextSize(15);
+        return prepareButton(new Button(a),title,bg,fg,border,onTap);
+    }
+    private Button prepareButton(Button b,String title,int bg,int fg,boolean border,Runnable onTap){
+        b.setAllCaps(false);b.setLetterSpacing(0);b.setText(title);b.setTextColor(fg);b.setTextSize(15);
         b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setIncludeFontPadding(true);
         b.setGravity(Gravity.CENTER);b.setTransformationMethod(null);b.setMinWidth(dp(48));b.setMinimumWidth(dp(48));
         b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMaxLines(Integer.MAX_VALUE);b.setStateListAnimator(null);
@@ -57,7 +60,10 @@ final class QuickPaper {
     }
     Button base(String s,Runnable r){return button(s,MILK,INK,true,r);}
     Button primary(String s,Runnable r){return button(s,MOSS,Color.WHITE,false,r);}
-    Button quiet(String s,Runnable r){return button(s,Color.TRANSPARENT,SOFT,false,r);}
+    Button quiet(String s,Runnable r){
+        if((large()||narrow())&&s.indexOf(' ')>=0)return prepareButton(new TrailTab(a,s),s,Color.TRANSPARENT,SOFT,false,r);
+        return button(s,Color.TRANSPARENT,SOFT,false,r);
+    }
     // The illustration is a character, not a button or a painted version of the UI.
     TextView heading(String s,int size){
         TextView t=large()||narrow()?style(new PhraseTitle(a,s),s,size,INK,true):text(s,size,INK,true);
@@ -75,18 +81,29 @@ final class QuickPaper {
             int width=View.MeasureSpec.getSize(w)-getCompoundPaddingLeft()-getCompoundPaddingRight();
             if(MeasureSpec.getMode(w)!=MeasureSpec.UNSPECIFIED&&width>0&&(previousWidth!=width||previousSize!=getTextSize())){
                 previousWidth=width;previousSize=getTextSize();
-                android.text.SpannableString marked=new android.text.SpannableString(phrase);
-                int i=0;
-                while(i<phrase.length()){
-                    while(i<phrase.length()&&Character.isWhitespace(phrase.charAt(i)))i++;
-                    int e=i;while(e<phrase.length()&&!Character.isWhitespace(phrase.charAt(e)))e++;
-                    if(e>i&&Math.ceil(getPaint().measureText(phrase,i,e))<=width)
-                        marked.setSpan(new WholeWord(),i,e,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    i=e;
-                }
-                setText(marked);
+                setText(markWords(phrase,getPaint(),width));
             }
             super.onMeasure(w,h);
+        }
+    }
+    private static CharSequence markWords(String words,Paint paint,int width){
+        android.text.SpannableString marked=new android.text.SpannableString(words);
+        int i=0;while(i<words.length()){
+            while(i<words.length()&&Character.isWhitespace(words.charAt(i)))i++;
+            int e=i;while(e<words.length()&&!Character.isWhitespace(words.charAt(e)))e++;
+            if(e>i&&Math.ceil(paint.measureText(words,i,e))<=width)
+                marked.setSpan(new WholeWord(),i,e,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            i=e;
+        }return marked;
+    }
+    private static final class TrailTab extends Button{
+        private final String words;private int previousWidth=-1;private float previousSize=-1;
+        TrailTab(Activity a,String s){super(a);words=s;}
+        @Override protected void onMeasure(int w,int h){
+            int width=MeasureSpec.getSize(w)-getCompoundPaddingLeft()-getCompoundPaddingRight();
+            if(MeasureSpec.getMode(w)!=MeasureSpec.UNSPECIFIED&&width>0&&(width!=previousWidth||getTextSize()!=previousSize)){
+                previousWidth=width;previousSize=getTextSize();setText(markWords(words,getPaint(),width));
+            }super.onMeasure(w,h);
         }
     }
     private static final class WholeWord extends android.text.style.ReplacementSpan{
@@ -126,30 +143,34 @@ final class QuickPaper {
      * Past answers are readable in words and can be reopened, but looking at
      * the index (or moving back through it) never commits a health record.
      */
-    void chapters(LinearLayout page,int step,String[] trail,java.util.function.IntConsumer revisit){
+    View chapters(LinearLayout page,int step,String[] trail,java.util.function.IntConsumer revisit){
         String[] names={"기분","에너지",large()||narrow()?"흥미":"흥미와 즐거움"};
         LinearLayout parts=row();parts.setGravity(Gravity.TOP);
         parts.setBaselineAligned(false);
+        View active=null;
         for(int i=0;i<3;i++){
             final int chapter=i;
             LinearLayout slot=col();
-            View rule=new View(a);rule.setBackground(surface(i<=step?MOSS:EDGE,2,false));
-            rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);slot.addView(rule,new LinearLayout.LayoutParams(-1,dp(2)));
+            View rule=new View(a);rule.setBackground(surface(i==step?MOSS:i<step?0xffa0b5a3:EDGE,2,false));if(i==step)active=rule;
+            rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);slot.addView(rule,new LinearLayout.LayoutParams(-1,dp(i==step?3:2)));
             if(i<step){
                 // The entire two-line tab is a native 48dp+ target, not a tiny underlined link.
-                Button previous=quiet(names[i]+"\n"+trail[i],()->revisit.accept(chapter));
+                String words=names[i]+" 수정\n"+trail[i];
+                Button previous=prepareButton(new TrailTab(a,words),words,Color.TRANSPARENT,SOFT,false,()->revisit.accept(chapter));
                 previous.setTextSize(13);previous.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
                 pad(previous,3,3);previous.setTextColor(INK);
                 previous.setContentDescription(names[i]+" 답 다시 보기: "+trail[i]);
                 add(slot,previous,1);
             }else{
-                TextView label=text(names[i],13,i==step?INK:SOFT,i==step);
+                String labelText=(step>0&&i==step?"지금 · ":"")+names[i];
+                TextView label=large()||narrow()?style(new PhraseTitle(a,labelText),labelText,13,i==step?INK:SOFT,i==step)
+                    :text(labelText,13,i==step?INK:SOFT,i==step);
                 label.setContentDescription((i==step?"지금 질문: ":"다음 질문: ")+names[i]);
                 add(slot,label,4);
             }
             weighted(parts,slot,i==0?0:6);
         }
-        add(page,parts,8);
+        add(page,parts,8);return active;
     }
     /** Ruler-like answer index: five equal, neutral choices, no faux radio or value judgement. */
     Button answerLine(String label,int value,boolean active,Runnable choose){
@@ -186,9 +207,11 @@ final class QuickPaper {
         return text(section+"  ·  "+ds,13,SOFT,true);
     }
     void mildTransition(View v){
+        if(v==null)return;
         AccessibilityManager am=a.getSystemService(AccessibilityManager.class);
         if(a.getSharedPreferences("ui",android.content.Context.MODE_PRIVATE).getBoolean("scene_motion",true)&&ValueAnimator.areAnimatorsEnabled()&&(am==null||!am.isTouchExplorationEnabled())){
-            v.setAlpha(.78f);v.animate().alpha(1f).setDuration(125).start();
+            // Never dim the answers, including while navigating quickly in large type.
+            v.setPivotX(0);v.setScaleX(.72f);v.animate().scaleX(1f).setDuration(125).start();
         }
     }
 }

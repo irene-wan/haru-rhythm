@@ -268,7 +268,9 @@ public final class VillageSceneView extends View {
         landmarkX=goal.point.x+side*reach*.34f;
         landmarkY=goal.point.y-reach*(art.theme==VillageTheme.C?.14f:.045f)/art.game.aspect;
         breeze.follow(art,x,y,landmarkX,landmarkY,seconds);
-        boolean still=reduced();actor.go(goal,"sniff",still);follow=!still;arrival="";
+        boolean still=reduced();actor.go(goal,"sniff",still);
+        if(!still)actor.timeArrivalTo(breeze.flightSeconds()+.06f);
+        follow=!still;arrival="";
         if(!actor.walking()){
             faceLandmark();breeze.arrived(seconds);
             if(still)camera.track(actor.x,actor.y,3f,heroWidth());
@@ -317,6 +319,7 @@ public final class VillageSceneView extends View {
         if(reduced())return;
         seconds+=dt;boolean walking=actor.walking();float fromX=actor.x,fromY=actor.y;actor.advance(dt,art.game.scale(actor.y));
         if(walking)play.step(actor,fromX,fromY,art.game,seconds);
+        if(actor.watchingDescent())faceLandmark();
         if(walking&&!actor.walking()){
             if("breeze".equals(selected))breeze.arrived(seconds);
             if(!arrival.isEmpty()){faceLandmark();play.event(selected,seconds);speak(arrival,false);arrival="";pauseRoam();}
@@ -340,7 +343,8 @@ public final class VillageSceneView extends View {
             // The idle is the approved drawing itself. Foot registration is independent of
             // the padding in the travelling cels; geometry stays fixed in the no-motion mode.
             originalResident(c,x,y,w,still);
-        }else cats.drawPose(c,x,y,w,actor.anticipating()?"idle":actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
+        }else cats.drawPose(c,x,y,w,actor.watchingDescent()?"watch":actor.anticipating()?"idle":actor.action,
+            actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
         if(!still&&!actor.walking()&&actor.elapsed<3.25f&&!selected.isEmpty()){
             float side=actor.left?-1:1;String fx=null;
             switch(selected){

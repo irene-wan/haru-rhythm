@@ -45,6 +45,9 @@ public class QuickLogActivity extends Activity {
     private boolean first=true;
     private ScrollView scroll;
     private AlertDialog picker;
+    private View activeChapter;
+    private Button nowAnchor;
+    private Runnable refreshNow;
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);u=new QuickPaper(this);
@@ -126,7 +129,8 @@ public class QuickLogActivity extends Activity {
         }
     }
     private void render(boolean turnPage){
-        error=null;memoInput=null;questionHeading=null;
+        if(nowAnchor!=null&&refreshNow!=null)nowAnchor.removeCallbacks(refreshNow);
+        nowAnchor=null;refreshNow=null;activeChapter=null;error=null;memoInput=null;questionHeading=null;
         ScrollView next=new LetterScroll();next.setFillViewport(false);next.setVerticalScrollBarEnabled(true);
         android.graphics.drawable.GradientDrawable paper=u.surface(QuickPaper.PAPER,22,false);
         float r=u.dp(22);paper.setCornerRadii(new float[]{r,r,r,r,0,0,0,0});
@@ -144,7 +148,7 @@ public class QuickLogActivity extends Activity {
         mast.addView(close,closeSlot);u.add(page,mast,0);
         if(inMemo)memoPanel();else switch(type){case "MOOD":moodPanel();break;case "MEDICATION":medPanel();break;case "SLEEP":sleepPanel();break;default:walkPanel();}
         if(turnPage&&!first){
-            u.mildTransition(page);
+            u.mildTransition(activeChapter);
             android.view.accessibility.AccessibilityManager manager=getSystemService(android.view.accessibility.AccessibilityManager.class);
             TextView target=questionHeading;
             if(target!=null&&manager!=null&&manager.isTouchExplorationEnabled())target.post(()->{
@@ -170,7 +174,7 @@ public class QuickLogActivity extends Activity {
             int old=initial.optInt(keys[i],-1),value=answers[i]>0?answers[i]:old;
             trail[i]=value>=1&&value<=5?CHOICES[i][value-1]:"건너뜀";
         }
-        u.chapters(page,k,trail,index->{if(index<step&&!changing){
+        activeChapter=u.chapters(page,k,trail,index->{if(index<step&&!changing){
             returnStep=Math.max(returnStep,step);step=index;render(true);
         }});
         String question=(Store.today().equals(date)?QUESTIONS:PAST_QUESTIONS)[k];
@@ -217,24 +221,47 @@ public class QuickLogActivity extends Activity {
     private static String hour(int h){return (h<12?"오전 ":"오후 ")+(h%12==0?12:h%12)+"시";}
     private static String medSummary(JSONObject m){return "taken".equals(m.optString("status"))&&m.has("hour")?hour(m.optInt("hour"))+" 복용":"미복용";}
     /** The live shortcut labels the hour that will actually be saved. No polling while closed. */
-    private Button nowButton(){
+    private View nowButton(){
+        FrameLayout strip=new FrameLayout(this);final int[] displayedHour={-1};
+        // Presentation only: the label and live time are one button, including taps on the stamp.
+        TextView stamp=u.text("",14,QuickPaper.MOSS,true);u.pad(stamp,9,3);
+        stamp.setBackground(u.surface(QuickPaper.SAGE,7,false));stamp.setGravity(Gravity.CENTER);
+        stamp.setClickable(false);stamp.setFocusable(false);stamp.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         Button now=u.primary("지금 복용했어요",()->{
             java.time.ZonedDateTime atTap=java.time.ZonedDateTime.now();
             if(!date.equals(atTap.toLocalDate().toString())){toast("날짜가 바뀌었어요. 실제 복용한 시각을 골라 주세요.");render(false);return;}
+            if(atTap.getHour()!=displayedHour[0]){
+                // A device clock/zone change during a tap must not silently log a different hour.
+                render(false);toast("현재 시각이 바뀌었어요. 표시된 시각을 확인해 주세요.");return;
+            }
             saveMed(atTap.getHour(),"taken");
         });
+        now.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);now.setMinHeight(u.dp(52));now.setMinimumHeight(u.dp(52));
+        strip.addView(now,new FrameLayout.LayoutParams(-1,-2));
+        FrameLayout.LayoutParams tag=new FrameLayout.LayoutParams(-2,-2,Gravity.END|Gravity.CENTER_VERTICAL);
+        tag.setMarginEnd(u.dp(11));strip.addView(stamp,tag);
         Runnable paint=new Runnable(){@Override public void run(){
+            now.removeCallbacks(this);
             java.time.ZonedDateTime t=java.time.ZonedDateTime.now();
-            if(!date.equals(t.toLocalDate().toString())){now.setVisibility(View.GONE);return;}
-            String time=hour(t.getHour());
-            now.setText("지금 복용했어요  ·  "+time);now.setContentDescription("지금 복용했어요, 현재 "+time+"로 기록");
+            if(!date.equals(t.toLocalDate().toString())){strip.setVisibility(View.GONE);return;}
+            strip.setVisibility(View.VISIBLE);displayedHour[0]=t.getHour();String time=hour(t.getHour());stamp.setText(time);
+            int free=View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED);stamp.measure(free,free);
+            now.setPaddingRelative(u.dp(16),u.dp(6),stamp.getMeasuredWidth()+u.dp(23),u.dp(6));
+            String state="현재 "+time+"로 기록";
+            if(Build.VERSION.SDK_INT>=30){now.setContentDescription("지금 복용했어요");now.setStateDescription(state);}
+            else now.setContentDescription("지금 복용했어요, "+state);
             // Repaint at the next hour boundary; a stale notification/overnight tap is rechecked on commit.
             if(now.isAttachedToWindow())now.postDelayed(this,Math.max(50L,(3600L-t.toLocalTime().toSecondOfDay()%3600)*1000L-t.getNano()/1000000L+30));
         }};
-        paint.run();now.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+        nowAnchor=now;refreshNow=paint;paint.run();now.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
             public void onViewAttachedToWindow(View view){view.removeCallbacks(paint);paint.run();}
             public void onViewDetachedFromWindow(View view){view.removeCallbacks(paint);}
-        });return now;
+        });return strip;
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        // Sleeping or a manual time change may not advance Handler uptime equally.
+        if(focused&&nowAnchor!=null&&nowAnchor.isAttachedToWindow()&&refreshNow!=null)refreshNow.run();
     }
     private void medPanel(){
         JSONObject m=med(initial);boolean existing=m!=null;

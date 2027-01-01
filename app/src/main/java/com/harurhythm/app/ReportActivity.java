@@ -26,6 +26,9 @@ public final class ReportActivity extends Activity {
     private static final int RECORD_TODAY=240;
     private ReportPreview preview;
     private String openingRecordDate;
+    private final ExecutorService historyIo=Executors.newSingleThreadExecutor();
+    private int historyTicket;
+    private Future<?> historyRequest;
     private LocalDate start,end;
     private ReportData data;
 
@@ -49,7 +52,7 @@ public final class ReportActivity extends Activity {
         load();render();
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("openingRecordDate",openingRecordDate);b.putString("start",start.toString());b.putString("end",end.toString());b.putInt("preset",preset);b.putInt("shown",shown);b.putInt("mode",mode);b.putInt("y",scroll==null?0:scroll.getScrollY());}
-    @Override protected void onDestroy(){if(preview!=null)preview.dismiss();super.onDestroy();}
+    @Override protected void onDestroy(){historyTicket++;historyIo.shutdownNow();if(preview!=null)preview.dismiss();super.onDestroy();}
     private void load(){data=ReportData.load(this,start,end);}
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private boolean roomyText(){return getResources().getConfiguration().fontScale>=1.30f;}
@@ -85,14 +88,27 @@ public final class ReportActivity extends Activity {
         b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));pad(b,5,5);
         b.setBackground(surface(bg,radius,false));b.setOnClickListener(v->click.run());return b;
     }
+    private int textWidth(String label,int sp){
+        android.graphics.Paint p=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextLocale(Locale.KOREAN);
+        p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,sp,getResources().getDisplayMetrics()));
+        return (int)Math.ceil(p.measureText(label));
+    }
+    private int controlWidth(String label,int sp){return Math.max(dp(48),textWidth(label,sp)+dp(12));}
+    private int availableWidth(){
+        int px=getResources().getDisplayMetrics().widthPixels,conf=getResources().getConfiguration().screenWidthDp;
+        return Math.min(dp(660),conf>0?Math.min(px,dp(conf)):px)-2*dp(narrow()?16:22);
+    }
+    private boolean fits(String[] labels,int sp,int chrome){int w=dp(chrome);for(String l:labels)w+=controlWidth(l,sp);return w<=availableWidth();}
     private void chip(LinearLayout group,String s,boolean active,String desc,Runnable action){
         Button b=btn(s,active?Color.WHITE:QUIET,active?FOREST:Color.TRANSPARENT,8,action);
         b.setBackground(surface(active?FOREST:Color.TRANSPARENT,8,false));
         b.setTextSize(14);
         b.setSelected(active);b.setContentDescription(desc+(active?", 선택됨":""));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(group.getChildCount()>0)lp.setMarginStart(dp(3));group.addView(b,lp);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(controlWidth(s,14),-2,1);if(group.getChildCount()>0)lp.setMarginStart(dp(3));group.addView(b,lp);
     }
     private void render(){
+        historyTicket++;if(historyRequest!=null)historyRequest.cancel(true);
         LinearLayout outer=col();outer.setBackgroundColor(CREAM);setContentView(outer);
         outer.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;});outer.requestApplyInsets();
         LinearLayout top=row();pad(top,8,1);
@@ -110,17 +126,18 @@ public final class ReportActivity extends Activity {
         space(body,6);
         LinearLayout control=col();control.setBackground(fill(PLOT_PAPER,11));
         pad(control,3,3);
-        for(int r=0;r<(roomyText()||narrow()?2:1);r++){
+        boolean pairPeriods=!fits(new String[]{"7일","14일","30일","직접 선택"},14,15);
+        for(int r=0;r<(pairPeriods?2:1);r++){
             LinearLayout period=row();control.addView(period);
-            int[] ns=roomyText()||narrow()?(r==0?new int[]{7,14}:new int[]{30,0}):new int[]{7,14,30,0};
+            int[] ns=pairPeriods?(r==0?new int[]{7,14}:new int[]{30,0}):new int[]{7,14,30,0};
             for(final int n:ns)chip(period,n==0?"직접 선택":n+"일",preset==n,n==0?"기간 직접 선택":"최근 "+n+"일",()->{if(n==0)pickStart();else range(end.minusDays(n-1),end,n);});
         }
-        body.addView(control);space(body,16);periodLedger();int dockAfterPeriod=body.getChildCount();
+        body.addView(control);space(body,16);periodLedger();int compactDockPosition=body.getChildCount();
         space(body,13);
         if(data.rows.isEmpty()){
             emptyPeriod();
         }else{
-            overview();
+            overview();compactDockPosition=body.getChildCount();
             space(body,18);
             chartStack=col();body.addView(chartStack);renderCharts();space(body,20);line(body);space(body,16);
             details=col();body.addView(details);renderDetails();space(body,12);
@@ -133,7 +150,7 @@ public final class ReportActivity extends Activity {
         if(data.rows.isEmpty()){
             // A disabled export dock is a dead end. The recording/actual recorded range is the only CTA.
         }else if(roomyText()||getResources().getConfiguration().screenHeightDp<510){
-            dock.setBackgroundColor(CREAM);pad(dock,0,10);body.addView(dock,dockAfterPeriod);
+            dock.setBackgroundColor(CREAM);pad(dock,0,10);body.addView(dock,compactDockPosition);
         }else{
             line(outer);FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(WHITE);
             frame.addView(dock,new FrameLayout.LayoutParams(Math.min(getResources().getDisplayMetrics().widthPixels,dp(660)),-2,Gravity.CENTER_HORIZONTAL));outer.addView(frame);
@@ -141,9 +158,18 @@ public final class ReportActivity extends Activity {
         refreshShare();int target=scrollY;scroll.post(()->scroll.scrollTo(0,target));
     }
     private void periodLedger(){
-        TextView title=txt(ReportData.period(start,end),19,INK,true);body.addView(title);space(body,3);
+        String dates=ReportData.period(start,end);
+        if(roomyText()||narrow()){
+            String a=start.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일",Locale.KOREAN));
+            if(start.equals(end))dates=a;
+            else if(start.getYear()==end.getYear())dates=a+"~"+end.format(DateTimeFormatter.ofPattern(start.getMonth()==end.getMonth()?"d일":"M월 d일",Locale.KOREAN));
+        }
+        TextView title=txt(dates,19,INK,true);title.setContentDescription("조회 기간 "+ReportData.period(start,end));body.addView(title);space(body,3);
         String coverage="전체 "+data.dayCount+"일 중 "+data.rows.size()+"일 기록";
-        body.addView(txt(coverage+"   ·   미기록 "+(data.dayCount-data.rows.size())+"일",15,QUIET,false));
+        String gaps="미기록 "+(data.dayCount-data.rows.size())+"일";
+        String join=(roomyText()||narrow())?" · ":"   ·   ";
+        if(textWidth(coverage+join+gaps,15)>availableWidth())join="\n";
+        body.addView(txt(coverage+join+gaps,15,QUIET,false));
     }
     /** The same local snapshot as the charts and PDF. Never mix the denominators or invent missing values. */
     private void overview(){
@@ -152,31 +178,36 @@ public final class ReportActivity extends Activity {
         if(data.measuredDays==0){
             panel.addView(txt("메모만 "+data.noteDays+"일 기록했어요. 점수와 시간 기록은 없어요.",15,QUIET,false));return;
         }
-        LinearLayout facts=new LinearLayout(this);
-        boolean stack=roomyText()||narrow();facts.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);panel.addView(facts);
         String mind="mood",mindTitle="평균 기분";
         if(data.count(mind)==0&&data.count("energy")>0){mind="energy";mindTitle="평균 에너지";}
         if(data.count(mind)==0&&data.count("pleasure")>0){mind="pleasure";mindTitle="평균 흥미·즐거움";}
-        fact(facts,mindTitle,data.mean(mind,"점"),data.count(mind),stack);
+        String key="sleepMinutes",label="평균 수면";
+        if(data.count(key)==0&&data.count("walkMinutes")>0){key="walkMinutes";label="평균 산책";}
+        if(data.count(key)==0&&data.count("sunlightMinutes")>0){key="sunlightMinutes";label="평균 햇빛 노출";}
+        String value=data.mean(key,"분");int n=data.count(key);
+        if(n==0&&data.medicationDays>0){label="기록한 복약";n=data.medicationDays;value=n+"일";}
+        String mindValue=data.mean(mind,"점");int m=data.count(mind);
+        int w1=factWidth(mindTitle,mindValue,m),w2=factWidth(label,value,n);
+        // Measure the actual Korean labels/values at the user's font scale. Allow asymmetric
+        // columns, but never shrink, truncate, or force arbitrary breaks just to keep two columns.
+        boolean stack=w1+w2+dp(49)>availableWidth();
+        LinearLayout facts=new LinearLayout(this);facts.setOrientation(stack?LinearLayout.VERTICAL:LinearLayout.HORIZONTAL);panel.addView(facts);
+        fact(facts,mindTitle,mindValue,m,stack,w1);
         if(stack){space(facts,7);line(facts);space(facts,7);}else{
             View rule=new View(this);rule.setBackgroundColor(RULE);
             LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(dp(1),-1);gap.setMargins(dp(9),dp(2),dp(11),dp(2));facts.addView(rule,gap);
         }
-        // Prefer a measured physical quantity. Do not present an unrecorded sleep time as zero.
-        String key="sleepMinutes",label="평균 수면";
-        if(data.count(key)==0&&data.count("walkMinutes")>0){key="walkMinutes";label="평균 산책";}
-        if(data.count(key)==0&&data.count("sunlightMinutes")>0){key="sunlightMinutes";label="평균 햇빛 노출";}
-        if(data.count(key)==0&&data.medicationDays>0){
-            fact(facts,"기록한 복약",data.medicationDays+"일",data.medicationDays,stack);
-        }else fact(facts,label,data.mean(key,"분"),data.count(key),stack);
+        fact(facts,label,value,n,stack,w2);
     }
-    private void fact(LinearLayout facts,String label,String value,int n,boolean stack){
-        LinearLayout item=col();
-        if(stack)facts.addView(item,-1,-2);else weighted(facts,item);
+    private int factWidth(String label,String value,int n){
+        return dp(2)+Math.max(textWidth(value,19),Math.max(textWidth(label,13),textWidth("기록 "+n+"일",13)));
+    }
+    private void fact(LinearLayout facts,String label,String value,int n,boolean stack,int minimum){
+        LinearLayout item=col();if(stack)facts.addView(item,-1,-2);else facts.addView(item,new LinearLayout.LayoutParams(minimum,-2,1));
         TextView name=txt(label,13,QUIET,true);item.addView(name);
-        TextView amount=txt(value,20,INK,true);item.addView(amount);
+        TextView amount=txt(value,19,INK,true);item.addView(amount);
         String count="전체 "+data.dayCount+"일 중 "+n+"일";
-        item.addView(txt(count,12,QUIET,false));
+        item.addView(txt("기록 "+n+"일",13,QUIET,false));
         // Android otherwise reads an isolated number without naming its measurement.
         item.setFocusable(true);item.setContentDescription(label+" "+value+", "+count+" 기록");
         for(int i=0;i<item.getChildCount();i++)item.getChildAt(i).setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -195,6 +226,21 @@ public final class ReportActivity extends Activity {
                     .putExtra("label","마음 기록").putExtra("scheduleId","manual_mood");
                 startActivityForResult(i,RECORD_TODAY);
             }));
+            // Keep today's action stable. If an actual older date exists, offer it locally, not
+            // another blind range guess. Read stored data off-thread, returning just the date.
+            LinearLayout older=col();body.addView(older);int ticket=historyTicket;Context context=getApplicationContext();
+            historyRequest=historyIo.submit(()->{
+                String found=Store.latestRecordedDate(context,now.minusDays(1).toString(),ReportData::hasContent);
+                if(found==null)return;
+                LocalDate latest=LocalDate.parse(found);
+                runOnUiThread(()->{
+                    if(ticket!=historyTicket||isFinishing()||isDestroyed())return;
+                    space(older,12);line(older);space(older,12);
+                    String date=latest.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일",Locale.KOREAN));
+                    older.addView(txt("가장 최근 기록 · "+date,14,QUIET,false));space(older,4);
+                    older.addView(btn("최근 기록이 있는 7일 보기",FOREST,SAGE,10,()->range(latest.minusDays(6),latest,7)));
+                });
+            });
         }
     }
     @Override protected void onActivityResult(int request,int result,Intent i){
@@ -209,7 +255,7 @@ public final class ReportActivity extends Activity {
     private void renderCharts(){
         chartStack.removeAllViews();head(chartStack,"기록의 흐름",21);space(chartStack,5);
         LinearLayout rails=col();chartStack.addView(rails);
-        boolean split=roomyText()||narrow();
+        boolean split=!fits(MODES,15,0);
         for(int r=0;r<(split?2:1);r++){
             LinearLayout tabs=row();rails.addView(tabs);
             for(int j=0;j<(split?2:4);j++){final int i=split?r*2+j:j;

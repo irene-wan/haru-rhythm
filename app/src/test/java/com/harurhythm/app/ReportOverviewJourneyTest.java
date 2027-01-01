@@ -80,4 +80,26 @@ public class ReportOverviewJourneyTest {
         assertNotNull(label(r,"평균 수면 7시간, 전체 7일 중 1일 기록"));
         assertFalse(Store.getDay(c,now.toString()).has("mood"));
     }
+    @Test public void historicalRecoverySkipsEmptyAndInvalidLocalEntriesKeepsMemoOnlyAndZero()throws Exception{
+        LocalDate older=now.minusDays(365),recent=older.plusDays(4);
+        Store.updateDay(c,older.toString(),new JSONObject().put("walkMinutes",0));
+        assertEquals(older.toString(),Store.latestRecordedDate(c,now.toString(),ReportData::hasContent));
+        Store.appendNote(c,recent.toString(),"테스트 비공개 메모");
+        Store.prefs(c).edit().putString("day:"+recent.plusDays(1),"{}")
+          .putString("day:"+recent.plusDays(2),"invalid-json").putString("day:2026-00-00","{}").commit();
+        java.util.Map<String,?> before=Store.prefs(c).getAll();
+        assertEquals(recent.toString(),Store.latestRecordedDate(c,now.toString(),ReportData::hasContent));
+        ReportActivity r=open(now.minusDays(20));
+        long until=System.nanoTime()+3000000000L;
+        while(!visibleText(r,"최근 기록이 있는 7일 보기")&&System.nanoTime()<until){
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();Thread.sleep(8);
+        }
+        press(r,"최근 기록이 있는 7일 보기");
+        assertTrue(visibleText(r,ReportData.period(recent.minusDays(6),recent)));
+        assertTrue(visibleText(r,"전체 7일 중 2일 기록"));
+        assertNotNull(label(r,"평균 산책 0분, 전체 7일 중 1일 기록"));
+        assertFalse(visibleText(r,"테스트 비공개 메모"));
+        assertEquals(before,Store.prefs(c).getAll());
+        r.finish();
+    }
 }

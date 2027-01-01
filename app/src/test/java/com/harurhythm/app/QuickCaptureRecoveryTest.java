@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -105,37 +107,71 @@ public class QuickCaptureRecoveryTest {
         assertTrue(a.isFinishing());assertEquals(10,saved.optInt("walkMinutes"));assertFalse(saved.has("sunlightMinutes"));
     }
     @Test public void explicitCurrentHourInBottomShortcutMatchesTheStoredSingleHour()throws Exception {
-        QuickLogActivity a=sheet("MEDICATION",today).get();View now=byName(a,"지금 복용했어요, 현재 ");assertNotNull(now);
-        String shown=((TextView)now).getText().toString();
-        assertTrue(shown.startsWith("지금 복용했어요"));assertTrue(shown.endsWith("시"));assertTrue(shown.contains("오전")||shown.contains("오후"));
-        int before=LocalTime.now().getHour();assertTrue(now.performClick());
+        QuickLogActivity a=sheet("MEDICATION",today).get();View now=byName(a,"지금 복용했어요");assertNotNull(now);
+        assertEquals("지금 복용했어요",((TextView)now).getText().toString());
+        assertEquals("지금 복용했어요",now.getContentDescription().toString());
+        ViewGroup group=(ViewGroup)now.getParent();
+        TextView tag=(TextView)find(group,v->v instanceof TextView&&!(v instanceof Button)&&((TextView)v).getText().toString().endsWith("시"));
+        assertNotNull("A separate, visible hour with the same touch action",tag);String shown=tag.getText().toString();
+        assertTrue(shown.contains("오전")||shown.contains("오후"));assertTrue(tag.isShown());
+        assertEquals("현재 "+shown+"로 기록",now.getStateDescription().toString());
+        int w=(int)(308*a.getResources().getDisplayMetrics().density);
+        group.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        group.layout(0,0,w,group.getMeasuredHeight());
+        assertTrue("the label reserves the time badge's width",now.getWidth()-now.getPaddingRight()<=tag.getLeft());
+        int before=LocalTime.now().getHour();float x=(tag.getLeft()+tag.getRight())/2f,y=(tag.getTop()+tag.getBottom())/2f;
+        long t=SystemClock.uptimeMillis();for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}){
+            MotionEvent e=MotionEvent.obtain(t,t+action,action,x,y,0);assertTrue(group.dispatchTouchEvent(e));e.recycle();}
+        idle();
         JSONObject row=Store.getDay(c,today).getJSONArray("meds").getJSONObject(0);assertEquals("taken",row.optString("status"));
         int hour=row.getInt("hour");assertTrue(hour==before||hour==LocalTime.now().getHour());assertFalse(row.has("minute"));
-        if(hour==before)assertTrue(shown.endsWith((hour<12?"오전 ":"오후 ")+(hour%12==0?12:hour%12)+"시"));
+        if(hour==before)assertEquals((hour<12?"오전 ":"오후 ")+(hour%12==0?12:hour%12)+"시",shown);
+    }
+    private static ScrollView layOutCompact(QuickLogActivity a){
+        ScrollView sc=(ScrollView)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+        float density=sc.getResources().getDisplayMetrics().density;int w=Math.round(308*density),h=Math.round(590*density);
+        sc.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));
+        sc.layout(0,0,w,sc.getMeasuredHeight());return sc;
+    }
+    private static void capture(ScrollView sc,String name)throws Exception {
+        String path=System.getenv("HARU_CAPTURE_DIR");if(path==null||path.isEmpty())return;
+        Bitmap b=Bitmap.createBitmap(sc.getWidth(),sc.getHeight(),Bitmap.Config.ARGB_8888);
+        try(FileOutputStream f=new FileOutputStream(new File(path,name))){sc.draw(new Canvas(b));assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,f));}
+        finally{b.recycle();}
+    }
+    private static void intactWords(TextView v){
+        android.text.Layout lines=v.getLayout();assertNotNull(lines);CharSequence words=v.getText();
+        for(int i=1;i<lines.getLineCount();i++){
+            int start=lines.getLineStart(i);assertTrue("short Korean word split: "+words,start>0&&
+                (Character.isWhitespace(words.charAt(start-1))||Character.isWhitespace(words.charAt(start))));
+        }
     }
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(qualifiers="ko-rKR-w320dp-h640dp-xhdpi")
     public void largeTypeEditableTrailKeepsFullAnswerNamesAndTouchTargets()throws Exception {
         RuntimeEnvironment.setFontScale(1.4f);
         try {
             ActivityController<QuickLogActivity> host=sheet("MOOD",today);QuickLogActivity a=host.get();
-            score(a,"기분",1);score(a,"에너지",5);
-            ScrollView sc=(ScrollView)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+            score(a,"기분",1);
+            ScrollView second=layOutCompact(a);
+            TextView current=(TextView)byName(a,"지금 질문: 에너지");
+            assertTrue(current.getText().toString().startsWith("지금"));intactWords(current);
+            for(String action:new String[]{"이전 질문","메모 추가"}){
+                TextView b=(TextView)find(a.getWindow().getDecorView(),v->v instanceof Button&&action.contentEquals(((TextView)v).getText()));
+                assertNotNull(b);intactWords(b);
+            }
+            assertNotNull(byName(a,"다음 질문: 흥미"));capture(second,"quick-second-question-320dp.png");
+            score(a,"에너지",5);ScrollView sc=layOutCompact(a);
             float density=sc.getResources().getDisplayMetrics().density;
-            int w=Math.round(308*density),h=Math.round(590*density);
-            sc.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));
-            sc.layout(0,0,w,sc.getMeasuredHeight());
             for(String label:new String[]{"기분 답 다시 보기: 많이 가라앉음","에너지 답 다시 보기: 아주 높음"}){
                 Button tab=(Button)byName(a,label);
                 assertNotNull(tab);assertTrue(tab.getHeight()>=48*density-1);assertTrue(tab.getWidth()>=48*density-1);
                 android.text.Layout lines=tab.getLayout();assertNotNull(lines);
                 assertEquals(tab.getText().length(),lines.getLineEnd(lines.getLineCount()-1));
                 assertTrue(lines.getHeight()<=tab.getHeight()-tab.getCompoundPaddingTop()-tab.getCompoundPaddingBottom());
+                assertTrue("prior tab visibly identifies edit action",tab.getText().toString().contains("수정"));
+                intactWords(tab);
             }
-            String path=System.getenv("HARU_CAPTURE_DIR");
-            if(path!=null&&!path.isEmpty()){Bitmap b=Bitmap.createBitmap(w,sc.getHeight(),Bitmap.Config.ARGB_8888);
-                try(FileOutputStream f=new FileOutputStream(new File(path,"quick-third-question-320dp.png"))){
-                    sc.draw(new Canvas(b));assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,f));
-                }finally{b.recycle();}}
+            capture(sc,"quick-third-question-320dp.png");
             assertTrue(Store.getDays(c,today,today).isEmpty());
             host.pause().stop().destroy();
         }finally{RuntimeEnvironment.setFontScale(1f);}

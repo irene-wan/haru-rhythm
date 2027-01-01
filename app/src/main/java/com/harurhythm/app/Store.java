@@ -162,12 +162,41 @@ public final class Store {
         List<String> dates=new ArrayList<>();
         for(String k:prefs(c).getAll().keySet()) if(k.startsWith(DAY)) {
             String d=k.substring(DAY.length());
-            if(d.compareTo(a)>=0 && d.compareTo(b)<=0) dates.add(d);
+            if(d.compareTo(a)>=0 && d.compareTo(b)<=0){
+                // A malformed preference key is not a calendar date. Leave it untouched;
+                // valid dates with unreadable record data still raise the existing explicit error.
+                try{dates.add(date(d));}catch(IllegalArgumentException ignored){}
+            }
         }
         Collections.sort(dates);
         List<JSONObject> out=new ArrayList<>();
         for(String d:dates) out.add(getDay(c,d));
         return out;
+    }
+
+    /**
+     * Read-only history lookup for the report's empty state. Call off the UI thread. Sort only keys;
+     * inspect records newest-first and stop at the first meaningful day (an explicit zero and a
+     * private memo count). Never return a memo or rewrite a malformed/empty entry.
+     */
+    static String latestRecordedDate(Context c,String through,java.util.function.Predicate<JSONObject> meaningful){
+        String last=date(through);java.util.Map<String,?> snapshot=prefs(c).getAll();
+        List<String> candidates=new ArrayList<>();
+        for(String key:snapshot.keySet())if(key.startsWith(DAY)){
+            String d=key.substring(DAY.length());if(d.length()==10&&d.compareTo(last)<=0)candidates.add(d);
+        }
+        candidates.sort(Collections.reverseOrder());
+        for(String d:candidates){
+            if(Thread.currentThread().isInterrupted())return null;
+            Object raw=snapshot.get(DAY+d);if(!(raw instanceof String))continue;
+            try{
+                date(d);JSONObject row=new JSONObject((String)raw);
+                if(meaningful.test(row))return d;
+            }catch(JSONException|IllegalArgumentException ignored){
+                // Navigation must not repair or modify an existing record.
+            }
+        }
+        return null;
     }
 
     public static synchronized void ensureDefaults(Context c) {

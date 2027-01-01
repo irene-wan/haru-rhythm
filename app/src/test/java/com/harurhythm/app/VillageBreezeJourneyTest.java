@@ -118,4 +118,23 @@ public class VillageBreezeJourneyTest {
             }finally{h.pause().stop().destroy();}
         }
     }
+    @Test public void shortCanalRoutePlantsPawsAndLooksUntilTheFireflyLands_andNoMotionCanInterrupt(){
+        VillageTheme.C.choose(ctx);
+        ctx.getSharedPreferences("ui",0).edit().putBoolean("scene_motion",true).commit();
+        ActivityController<MainActivity> h=Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            ViewGroup root=h.get().findViewById(android.R.id.content);layout(root);VillageSceneView v=world(root);
+            touch(root,v,LANDMARK[1][0],LANDMARK[1][1]);
+            int frames=0;while(frames++<160&&!v.actor.watchingDescent())v.advance(1f/120);
+            assertTrue("resident waits for this short flight, not sniffing an empty floor",v.actor.watchingDescent());
+            float x=v.actor.x,y=v.actor.y,stride=v.actor.stride;
+            v.advance(.04f);assertTrue(v.actor.watchingDescent());
+            assertEquals("no treadmill",stride,v.actor.stride,0);assertEquals(x,v.actor.x,0);assertEquals(y,v.actor.y,0);
+            ctx.getSharedPreferences("ui",0).edit().putBoolean("scene_motion",false).commit();
+            org.robolectric.shadows.ShadowLooper.runUiThreadTasks();
+            assertFalse(v.actor.walking());assertEquals("sniff",v.actor.action);
+            assertEquals(x,v.actor.x,0);assertEquals(y,v.actor.y,0);
+            Bitmap a=render(v);v.advance(.8f);Bitmap b=render(v);assertTrue(a.sameAs(b));a.recycle();b.recycle();
+        }finally{h.pause().stop().destroy();}
+    }
 }

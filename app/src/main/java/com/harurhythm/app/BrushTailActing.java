@@ -38,6 +38,12 @@ final class BrushTailActing {
         p.counter=5f*sin(t*1.65f-.9f)*RAD;
         float flick=t%5.4f;
         p.ear=flick>2.06f&&flick<2.38f?2.1f*sin((flick-2.06f)/.32f*PI):0f;
+        if("watch".equals(a)){
+            // Four painted paws, the existing raised-paw drawing and a single ear
+            // turn toward the drifting object. Never treadmill in the final foothold.
+            p.cel=GREET;p.head-=5.4f*RAD;p.tail*=.36f;p.counter*=.30f;
+            p.ear=1.05f;p.paw=1.2f;p.breath*=.45f;return;
+        }
         if(walk){
             float q=(safe(stride)/Math.max(.01f,width))*256/PAW_TRAVEL_PER_CEL%8;
             int near=(int)Math.floor(q+.5f);float f=q-near;

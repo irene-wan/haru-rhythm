@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="haru.ux.audit">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28"/>
+<application android:label="Synthetic QA only" android:allowBackup="false"/>
+<instrumentation android:name="haru.ux.audit.UxDeviceProbe" android:targetPackage="com.harurhythm.app.next" android:label="Synthetic preview verifier"/>
+</manifest>

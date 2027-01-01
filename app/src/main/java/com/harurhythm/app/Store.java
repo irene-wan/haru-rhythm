@@ -162,7 +162,9 @@ public final class Store {
         List<String> dates=new ArrayList<>();
         for(String k:prefs(c).getAll().keySet()) if(k.startsWith(DAY)) {
             String d=k.substring(DAY.length());
-            if(d.compareTo(a)>=0 && d.compareTo(b)<=0) dates.add(d);
+            if(d.compareTo(a)>=0 && d.compareTo(b)<=0) {
+                try { LocalDate.parse(d); dates.add(d); } catch(java.time.format.DateTimeParseException ignored) { /* Ignore a malformed key, not a real dated record. */ }
+            }
         }
         Collections.sort(dates);
         List<JSONObject> out=new ArrayList<>();
@@ -175,7 +177,7 @@ public final class Store {
         List<Schedule> defaults=new ArrayList<>();
         defaults.add(new Schedule("med-morning","아침 식후",Schedule.MEDICATION,8,0,false));
         defaults.add(new Schedule("med-evening","저녁 식후",Schedule.MEDICATION,19,0,false));
-        defaults.add(new Schedule("mood-noon","오늘의 기분",Schedule.MOOD,12,0,true));
+        defaults.add(new Schedule("mood-noon","오늘의 기분",Schedule.MOOD,12,0,false));
         defaults.add(new Schedule("sleep-morning","수면 기록",Schedule.SLEEP,9,0,false));
         defaults.add(new Schedule("walk-evening","산책 · 햇빛 기록",Schedule.WALK,18,0,false));
         saveSchedules(c,defaults);

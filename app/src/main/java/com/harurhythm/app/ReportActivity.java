@@ -153,6 +153,10 @@ public final class ReportActivity extends Activity {
         LinearLayout leaf=col();leaf.setBackground(fill(PLOT_PAPER,12,true));pad(leaf,12,10);
         TextView title=txt(ReportData.period(start,end),16,COCOA,true);leaf.addView(title);space(leaf,3);
         leaf.addView(txt("전체 "+data.dayCount+"일 중 "+data.rows.size()+"일 기록",14,QUIET,false));
+        if(data.count("mood")>0 || data.count("sleepMinutes")>0){
+            space(leaf,5);
+            leaf.addView(txt("평균 기분 "+data.mean("mood","점")+" ("+data.count("mood")+"일)\n평균 수면 "+data.mean("sleepMinutes","분")+" ("+data.count("sleepMinutes")+"일)",14,INK,false));
+        }
         if(data.dayCount<=31){
             space(leaf,8);LinearLayout marks=row();marks.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             for(LocalDate d=start;!d.isAfter(end);d=d.plusDays(1)){

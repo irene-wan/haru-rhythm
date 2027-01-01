@@ -8,7 +8,7 @@ android {
         applicationId 'com.harurhythm.app'
         minSdk 26
         targetSdk 35
-        versionCode 9
+        versionCode 12
         versionName '3.2.1'
         testInstrumentationRunner 'com.harurhythm.app.tests.OfflineStoreProbe'
     }
@@ -18,6 +18,14 @@ android {
     }
     buildTypes {
         release { minifyEnabled false }
+        // Classic art and UX baseline, compatible with the separately installed 3.3/3.4 .next app.
+        next {
+            initWith release
+            applicationIdSuffix '.next'
+            versionNameSuffix '-classic'
+            signingConfig null
+            matchingFallbacks = ['release']
+        }
         // A separate test install can coexist with v1; never uninstall a local diary.
         preview {
             initWith debug

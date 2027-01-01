@@ -361,7 +361,7 @@ public class MainActivity extends Activity {
         List<Schedule> schedules=Store.getSchedules(this);int medCount=0;
         for(Schedule s:schedules){if(!Schedule.MEDICATION.equals(s.type))continue;
             JSONObject m=meds.remove(s.id);String caption=m==null?s.label:m.optString("label",s.label);
-            recordRow("pill",caption,m==null?(s.enabled?"복약 기록 없음":"알림 꺼짐  /  직접 기록 가능"):medSummary(m),m==null?"기록":"수정",()->quick("MEDICATION",s.id,caption,s.hour));medCount++;}
+            recordRow("pill",caption,m==null?(s.enabled?"복약 기록 없음":"복약 기록 없음 · 알림 꺼짐"):medSummary(m),m==null?"기록":"수정",()->quick("MEDICATION",s.id,caption,s.hour));medCount++;}
         for(JSONObject m:meds.values()){String n=m.optString("label","복약");recordRow("pill",n,medSummary(m),"수정",()->quick("MEDICATION",m.optString("scheduleId"),n,m.optInt("hour",8)));medCount++;}
         if(medCount==0)recordRow("pill","복약 항목","내 복약 시간에 맞춰 추가해요.","추가",()->editSchedule(null));
         String sleep=day.has("sleepMinutes")?duration(day.optInt("sleepMinutes")):"";

@@ -11,7 +11,7 @@ final class CatVoice {
     private final Context context;
     private final AudioManager audio;
     private SoundPool pool;
-    private int meow,purr,stream,variation;
+    private int meow,purr,stream;
     private boolean meowReady,purrReady,lastPurr;
     private long lastAt=-10_000;
     CatVoice(Context c){context=c.getApplicationContext();audio=context.getSystemService(AudioManager.class);}
@@ -31,9 +31,9 @@ final class CatVoice {
         long now=SystemClock.uptimeMillis();
         if(pool==null||!enabled(context)||audio==null||audio.getRingerMode()!=AudioManager.RINGER_MODE_NORMAL)return false;
         if(now-lastAt<(contented==lastPurr?850:180)||!(contented?purrReady:meowReady))return false;
-        // Use media volume and obey silent mode. A small range keeps one recognizable voice.
-        float rate=contented?1f:new float[]{1f,.94f,1.06f}[variation++%3];
-        float volume=contented?.25f:.39f;
+        // Use media volume and obey silent mode. Natural pitch keeps one recognizable voice.
+        float rate=1f; // a gentle trill, never pitch-shifted upwards
+        float volume=contented?.18f:.25f;
         if(stream!=0)pool.stop(stream);
         stream=pool.play(contented?purr:meow,volume,volume,1,0,rate);
         if(stream==0)return false;

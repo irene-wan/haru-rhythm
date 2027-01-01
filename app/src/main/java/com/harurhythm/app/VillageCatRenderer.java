@@ -16,6 +16,8 @@ final class VillageCatRenderer {
     private static final class Cache {
         final Bitmap[] page=new Bitmap[2],tile=new Bitmap[12];final boolean[] tried=new boolean[2];
         Bitmap closedStand;final Bitmap[] attention=new Bitmap[2];
+        private Bitmap turnAtlas;private boolean turnTried;
+        private final Bitmap[] turnFrames=new Bitmap[42];
         synchronized Bitmap page(Context c,int id){
             if(tried[id])return page[id];tried[id]=true;
             try(InputStream in=c.getAssets().open(PATHS[id])){
@@ -84,6 +86,35 @@ final class VillageCatRenderer {
             int v=Math.round(((a&255)*aa+(b&255)*bb)/alpha);
             return (Math.round(alpha)<<24)|(r<<16)|(g<<8)|v;
         }
+        /** Reuse a single body texture for each contour-registered head sample.
+         * Decode and prepare on scene construction, not in the first tap frame.
+         * The compact atlas stores only the changed rectangle of the standing cel. */
+        synchronized Bitmap turn(Context c,int n){
+            n=Math.max(0,Math.min(41,n));
+            if(n==0)return tile(c,0);
+            if(turnFrames[n]!=null)return turnFrames[n];
+            if(!turnTried){turnTried=true;
+                try(InputStream in=c.getAssets().open("cats/brush_tail_turn.webp")){
+                    BitmapFactory.Options o=new BitmapFactory.Options();o.inScaled=false;o.inPreferredConfig=Bitmap.Config.ARGB_8888;
+                    Bitmap b=BitmapFactory.decodeStream(in,null,o);
+                    if(b==null||b.getWidth()!=184*7||b.getHeight()!=129*6)throw new IOException("Unexpected registered head atlas size");
+                    b.setDensity(Bitmap.DENSITY_NONE);turnAtlas=b;
+                }catch(IOException e){Log.w("VillageArt","Could not load head turn",e);}
+            }
+            Bitmap body=tile(c,0);if(body==null||turnAtlas==null)return null;
+            Bitmap out=body.copy(Bitmap.Config.ARGB_8888,true);out.setDensity(Bitmap.DENSITY_NONE);
+            Canvas cv=new Canvas(out);Paint p=new Paint(Paint.FILTER_BITMAP_FLAG);p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC));
+            int x=n%7*184,y=n/7*129;
+            cv.drawBitmap(turnAtlas,new Rect(x,y,x+184,y+129),new Rect(200,68,384,197),p);
+            turnFrames[n]=out;return out;
+        }
+        synchronized void warmTurn(Context c){
+            // Small immutable cached cels, no per-frame raster allocation or decoding.
+            // Prepare GPU texture uploads ahead of touch where the backend supports it.
+            if(turnFrames[41]!=null)return;
+            for(int i=1;i<42;i++){Bitmap b=turn(c,i);if(b!=null)b.prepareToDraw();}
+            Bitmap stand=tile(c,0);if(stand!=null)stand.prepareToDraw();
+        }
         synchronized Bitmap closed(Context c){
             if(closedStand!=null)return closedStand;Bitmap stand=tile(c,0);if(stand==null)return null;
             Bitmap b=stand.copy(Bitmap.Config.ARGB_8888,true);Canvas cv=new Canvas(b);Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -101,7 +132,7 @@ final class VillageCatRenderer {
     private final Rect source=new Rect();private final RectF dest=new RectF();
     private final BrushTailActing.Sample action=new BrushTailActing.Sample();
     private final float[] vertices=new float[BrushTailActing.COUNT*2];
-    private VillageCatRenderer(Context c,boolean portrait){face=portrait;app=c.getApplicationContext();atlas=CACHE.page(app,portrait?1:0);}
+    private VillageCatRenderer(Context c,boolean portrait){face=portrait;app=c.getApplicationContext();atlas=CACHE.page(app,portrait?1:0);if(!portrait&&atlas!=null)CACHE.warmTurn(app);}
     static VillageCatRenderer body(Context c){return new VillageCatRenderer(c,false);}
     static VillageCatRenderer portrait(Context c){return new VillageCatRenderer(c,true);}
     boolean ready(){return atlas!=null;}
@@ -111,15 +142,19 @@ final class VillageCatRenderer {
         BrushTailActing.sample(action,name,seconds,stride,width,reduced);
         int logical=action.cel;
         float t=BrushTailActing.safe(seconds);
-        float gaze=BrushTailActing.gaze(name,t,reduced);
+        float gaze=BrushTailActing.renderGaze(name,t,reduced);
         if(gaze>0f){
             boolean closed=BrushTailActing.gazeClosed(name,t,gaze,reduced);
-            Bitmap art=gaze>=.5f?CACHE.attention(app,closed):closed?CACHE.closed(app):CACHE.tile(app,0);
+            Bitmap art;
+            if(reduced)art=CACHE.attention(app,true);
+            else if(gaze>=1f)art=CACHE.turn(app,33+Math.round(8*BrushTailActing.renderBlink(name,t)));
+            else art=CACHE.turn(app,Math.round(gaze*32));
+            if(art==null)art=gaze>=.5f?CACHE.attention(app,closed):closed?CACHE.closed(app):CACHE.tile(app,0);
             if(art!=null){
                 if(reduced){drawAttention(c,art,cx,floor,width,left);return;}
                 int save=c.save();c.translate(cx,floor);c.scale((left?-1:1)*width/CELL,width/CELL);c.translate(-CELL*.5f,-GROUND);
                 action.cel=0;action.paw=0;action.head*=.6f;action.roll*=.5f;
-                action.yaw=gaze>=.5f?gaze-1:gaze;
+                action.yaw=0; // continuous registered head cels carry the turn; never jump yaw at 1/2.
                 BrushTailActing.mesh(action,vertices);
                 c.drawBitmapMesh(art,BrushTailActing.SEG,BrushTailActing.SEG,vertices,0,null,0,ink);
                 c.restoreToCount(save);return;

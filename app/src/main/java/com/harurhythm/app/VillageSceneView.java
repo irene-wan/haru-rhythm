@@ -51,15 +51,26 @@ public final class VillageSceneView extends View {
     private void resetWater(){removeCallbacks(clearWater);waterReply=false;}
     private void cancelCare(){removeCallbacks(clearStillCare);removeCallbacks(greetPurr);companion.clear();}
     private long last,lastHello=-10_000;
+    private int frameCount;
+    /** Display-aligned frame divisor. Use every vsync at 60/90Hz during an action;
+     * use every second at 120Hz. Quiet scenery stays around 30Hz. Unlike delay
+     * thresholds, integer divisors avoid irregular 16/33ms intervals. */
+    static int frameDivisor(float hz,boolean moving){
+        if(!Float.isFinite(hz)||hz<30)hz=60;
+        if(moving)return hz>=100?Math.max(1,Math.round(hz/60f)):1;
+        return Math.max(1,Math.round(hz/30f));
+    }
     private final Runnable tick=new Runnable(){public void run(){
         if(!running)return;if(!eligible()){stop();return;}
-        // Align ink, path and camera to one display frame. A 120 Hz phone needn't
-        // render 120 meshes/sec: cap active work near 60; quiet scenery near 30.
-        long now=SystemClock.uptimeMillis(),elapsed=now-last;
         boolean moving=actor.walking()||companion.active()||"greet".equals(actor.action)||"stroke".equals(actor.action)||"petRelease".equals(actor.action)||waterReply;
-        if(elapsed>=(moving?14:30)){last=now;advance(Math.max(0,Math.min(96,elapsed))*.001f);invalidate();}
-        if(moving)postOnAnimation(this);else postOnAnimationDelayed(this,14);
-
+        android.view.Display display=getDisplay();float hz=display==null?60f:display.getRefreshRate();
+        if(++frameCount>=frameDivisor(hz,moving)){
+            frameCount=0;long now=SystemClock.uptimeMillis(),elapsed=now-last;last=now;
+            advance(Math.max(0,Math.min(96,elapsed))*.001f);invalidate();
+        }
+        // Align both paths with vsync. A 1-ms idle scheduling guard yields to other
+        // queued UI work without the old 14-ms idle polling delay.
+        if(moving)postOnAnimation(this);else postOnAnimationDelayed(this,1);
     }};
     private final SharedPreferences.OnSharedPreferenceChangeListener watcher=(s,k)->{if("scene_motion".equals(k)){resetWater();refresh();invalidate();}else if("cat_sound".equals(k)&&!CatVoice.enabled(getContext()))stopVoice();};
     private final AccessibilityManager.TouchExplorationStateChangeListener accessWatcher=enabled->{resetWater();refresh();invalidate();};
@@ -114,7 +125,7 @@ public final class VillageSceneView extends View {
         if(reduced()&&companion.active()&&companion.beat!=VillageCompanion.Beat.STILL){
             companion.staticResult(actor);removeCallbacks(clearStillCare);postDelayed(clearStillCare,3900);
         }else if(reduced()&&actor.walking()){actor.finishWithoutMotion();if(!arrival.isEmpty()){arrival="";}}
-        if(!eligible())stop();else if(!running){running=true;last=SystemClock.uptimeMillis();postOnAnimation(tick);invalidate();}
+        if(!eligible())stop();else if(!running){running=true;frameCount=0;last=SystemClock.uptimeMillis();postOnAnimation(tick);invalidate();}
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();voice.attach();prefs.registerOnSharedPreferenceChangeListener(watcher);
         if(access!=null)access.addTouchExplorationStateChangeListener(accessWatcher);post(this::refresh);}

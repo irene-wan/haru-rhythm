@@ -122,6 +122,24 @@ final class BrushTailActing {
         return "petRelease".equals(action);
     }
 
+    /** Render timing is sampled in seconds, separately from the logical action state.
+     * Give the registered turning silhouette room to travel while the eyes close. */
+    static float renderGaze(String action,float seconds,boolean reduced){
+        float t=safe(seconds);
+        if("greet".equals(action))return reduced?1f:ease(0,.34f,t)*(1-ease(1.55f,1.99f,t));
+        if("stroke".equals(action))return reduced?1f:ease(0,.34f,t);
+        if("petRelease".equals(action))return reduced?1f:1-ease(.14f,.58f,t);
+        return gaze(action,t,reduced);
+    }
+    static float renderBlink(String action,float seconds){
+        float t=safe(seconds);
+        if("greet".equals(action))return ease(.58f,.79f,t)*(1-ease(1.18f,1.39f,t));
+        if("stroke".equals(action)){float p=(t-.32f)%2.8f;return t<.32f?0f:ease(0,.20f,p)*(1-ease(1.80f,2.00f,p));}
+        if("nuzzle".equals(action))return Math.max(ease(.28f,.49f,t)*(1-ease(1.24f,1.44f,t)),ease(1.83f,2.04f,t)*(1-ease(2.35f,2.54f,t)));
+        if("petRelease".equals(action))return 1-ease(0,.14f,t);
+        return 0;
+    }
+
     // Each cel is assigned a physical neck, nose band, tail root and tip hinge.
     // The coordinates are on the model's canonical registration, not image guesses
     // at draw time. Planted feet have zero torso/chest influence.

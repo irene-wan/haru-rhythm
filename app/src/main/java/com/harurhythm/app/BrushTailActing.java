@@ -32,6 +32,13 @@ final class BrushTailActing {
             }
             return;
         }
+        if("stroke".equals(a)){
+            sample(p,"idle",t,stride,width,reduced);
+            float q=ease(0,.42f,t);
+            p.cel=reduced||t>.34f&&((t-.34f)%2.8f)<2.0f?BLINK:GREET;
+            if(!reduced){p.head-=5*q*RAD;p.tail+=3*q*sin(t*1.8f)*RAD;p.roll+=1.4f*q;p.ear*=.45f;}
+            return;
+        }
         if("nuzzle".equals(a)||"petRelease".equals(a)){
             float q="petRelease".equals(a)?1-ease(0,.50f,t):ease(.06f,.65f,t)*(1-.25f*ease(1.4f,2.5f,t));
             sample(p,"greet",t+.18f,stride,width,reduced);

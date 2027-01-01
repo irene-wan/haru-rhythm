@@ -69,16 +69,7 @@ final class VillageCompanion {
         left=a.left;goal=a.map.snap(a.x,a.y);place(goal,left);a.hold(pose(),left,9);
         phase(Beat.STILL);
     }
-    String opening(){
-        if(feed())return "salmon".equals(food)?"연어 향에 귀가 쫑긋.":"chicken".equals(food)?"닭고기 냄새를 맡았어.":"사각, 그릇 소리가 나.";
-        return play()?"실공을 따라 시선이 움직여.":"pet".equals(kind)?"손에 살며시 기대네.":"옆에 자리를 잡았어.";
-    }
-    String result(){
-        if(feed()&&favorite&&(beat==Beat.STILL||beat==Beat.SAVOUR))return "다 먹고도 곁에서 눈을 지그시 감네.";
-        if(feed())return "salmon".equals(food)?"연어를 조금씩 핥아 먹네.":"chicken".equals(food)?"닭고기를 오물오물.":"바삭, 잠깐 쉬고 한 알 더.";
-        return play()?"코끝으로 실공을 톡.":"pet".equals(kind)?"눈을 느리게 깜빡여.":"옆에서 동그랗게 쉬네.";
-    }
-    /** Cue one line on contact; a discovered favourite can earn an extra slow blink. */
+    /** Returns true on first contact or the favourite-food savour beat. */
     boolean step(VillageWalk a,float dt){
         if(!active()||beat==Beat.STILL)return false;
         age+=dt;
@@ -119,6 +110,13 @@ final class VillageCompanion {
             if(age>=1.45f){a.hold("idle",a.left,0);clear();}return false;
         default:return false;
         }
+    }
+    /** A visible ball can be nudged before the cat's automatic nudge. Repeated taps
+     * cannot reset its action; the existing connected route remains authoritative. */
+    boolean tapToy(VillageWalk a,float x,float y,float tolerance){
+        if(!play()||beat!=Beat.ENGAGE||a.map.distance(x,y,px,py)>Math.max(tolerance,width*.06f))return false;
+        if(age<.25f)return false; // paws need time to settle after the approach
+        step(a,Math.max(0,.84f-age));return true;
     }
     void drawProp(Canvas c,VillageCamera cam,float worldWidth,boolean still){
         if(!active()||(!feed()&&!play()))return;

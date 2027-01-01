@@ -8,10 +8,10 @@ import android.graphics.*;
 final class VillageAtmosphere {
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     final Path path=new Path();
-    final float dp,sp;
+    final float dp;
     final VillageTheme theme;
     VillageAtmosphere(Resources r,VillageTheme theme){
-        dp=r.getDisplayMetrics().density;sp=r.getDisplayMetrics().scaledDensity;this.theme=theme;
+        dp=r.getDisplayMetrics().density;this.theme=theme;
         paint.setStrokeCap(Paint.Cap.ROUND);paint.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
     }
     static float frac(float n){return n-(float)Math.floor(n);}
@@ -72,19 +72,5 @@ final class VillageAtmosphere {
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.4f*density);
         color(0xfff9f6de,211-99*f);c.drawOval(x-w,y-h,x+w,y+h,paint);
         paint.setStyle(Paint.Style.FILL);paint.setColor(0xfffcf5d5);c.drawCircle(x,y,1.65f*density,paint);
-    }
-    void speech(Canvas c,String text,int width,int height,float actorX,float actorY){
-        if(width<20*dp||height<30*dp)return;
-        paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(Math.min(14*sp,18*dp));float full=paint.measureText(text),max=width-20*dp;
-        if(full+22*dp>max)paint.setTextSize(paint.getTextSize()*Math.max(.45f,(max-22*dp)/full));
-        float bubble=Math.min(max,paint.measureText(text)+24*dp),half=bubble*.5f;
-        float h=Math.max(29*dp,paint.getTextSize()*1.8f);
-        float cx=VillageMap.clip(actorX,half+8*dp,width-half-8*dp),base=VillageMap.clip(actorY-4*dp,h+8*dp,height-12*dp);
-        float tip=VillageMap.clip(actorX,cx-half+9*dp,cx+half-9*dp);
-        paint.setColor(0x2528120a);c.drawRoundRect(cx-half,base-h+1.5f*dp,cx+half,base+2*dp,12*dp,12*dp,paint);
-        paint.setColor(0xfffdfaf0);path.rewind();path.moveTo(tip-5*dp,base-dp);path.lineTo(tip,base+4*dp);path.lineTo(tip+5*dp,base-dp);path.close();c.drawPath(path,paint);
-        c.drawRoundRect(cx-half,base-h,cx+half,base,12*dp,12*dp,paint);
-        paint.setColor(theme.ink);c.drawText(text,cx,base-h*.5f-(paint.ascent()+paint.descent())*.5f,paint);
     }
 }

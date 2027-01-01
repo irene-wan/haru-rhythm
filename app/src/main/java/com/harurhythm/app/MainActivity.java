@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         // Keep the playable world (route, cat, chosen camera) through a quick recording or tab visit.
         // Its view detaches while away, stopping the foreground clock; only the lightweight HUD is rebuilt.
         if(activeScene!=null){
-            activeScene.setInteractionListener(null);activeScene.setOnSelectionCleared(null);activeScene.setCameraStateListener(null);
+            activeScene.setInteractionListener(null);activeScene.setStrokeCompletedListener(null);activeScene.setOnSelectionCleared(null);activeScene.setCameraStateListener(null);
             ViewParent oldParent=activeScene.getParent();if(oldParent instanceof ViewGroup)((ViewGroup)oldParent).removeView(activeScene);
             if(theme!=nextTheme)activeScene=null;
         }
@@ -211,6 +211,7 @@ public class MainActivity extends Activity {
             rail.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{int n=b-t+u.dp(6);if(hp.bottomMargin!=n){hp.bottomMargin=n;hint.setLayoutParams(hp);}});
         }
         scene.setOnSelectionCleared(()->{place.setVisibility(View.GONE);hideCareReceipt.run();});
+        scene.setStrokeCompletedListener(()->recordCare("pet",""));
         scene.setInteractionListener((id,title)->{
             hideCareReceipt.run();
             final String kind="flowerbed".equals(id)?"WALK":"starter".equals(id)?"MOOD":"NOTE";
@@ -307,7 +308,7 @@ public class MainActivity extends Activity {
             if(stacked)tray.addView(serving);else tray.addView(serving,new LinearLayout.LayoutParams(0,-2,1));
         }
         u.space(sheet.list,12);
-        sheet.row("hand","쓰다듬기","이마에 손을 가만히 내밀어요.","",true,()->{sheet.dialog.dismiss();giveCare("pet","");});
+        sheet.row("hand","쓰다듬기","고양이 몸을 직접 문질러도 좋아요.","",true,()->{sheet.dialog.dismiss();giveCare("pet","");});
         sheet.row("yarn","실공 굴리기","발앞으로 작은 실공을 굴려요.","",true,()->{sheet.dialog.dismiss();giveCare("play","");});
         if(bond.canRest())sheet.row("moon","나란히 쉬기","물가에 함께 자리를 잡아요.","",true,()->{sheet.dialog.dismiss();giveCare("rest","");});
         sheet.row("postcard","골목 엽서함",bond.cardCount==0?"함께 지낸 장면을 한 장씩 모아요.":"간직한 엽서 "+bond.cardCount+"장","열기",true,()->{sheet.dialog.dismiss();showCatAlbum();});
@@ -330,19 +331,23 @@ public class MainActivity extends Activity {
     }
     private void giveCare(String action,String food){
         VillageSceneView scene=activeScene;if(scene==null||!village)return;
+        if(!recordCare(action,food))return;
+        scene.care(action,food);
+    }
+    private boolean recordCare(String action,String food){
         CatCare.Change change=CatCare.spendTime(this,action,food);
-        if(!change.accepted)return;
-        scene.care(action,food);describeCare();
-        if(careReceipt==null)return;careReceipt.removeCallbacks(hideCareReceipt);
+        if(!change.accepted)return false;
+        describeCare();
+        if(careReceipt==null)return true;careReceipt.removeCallbacks(hideCareReceipt);
         String line=change.feedback(action,food);
-        if(line.isEmpty()){careReceipt.setVisibility(View.GONE);return;}
+        if(line.isEmpty()){careReceipt.setVisibility(View.GONE);return true;}
         careReceipt.setText(line);careReceipt.setVisibility(View.VISIBLE);
         int ms=4300;
         if(Build.VERSION.SDK_INT>=29){
             android.view.accessibility.AccessibilityManager am=getSystemService(android.view.accessibility.AccessibilityManager.class);
             if(am!=null)ms=am.getRecommendedTimeoutMillis(ms,android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT);
         }
-        careReceipt.postDelayed(hideCareReceipt,ms);
+        careReceipt.postDelayed(hideCareReceipt,ms);return true;
     }
     private void showAlmanac(){
         VillageProgress.Snapshot state=VillageProgress.snapshot(this);
@@ -531,6 +536,13 @@ public class MainActivity extends Activity {
         motion.setChecked(getSharedPreferences("ui",MODE_PRIVATE).getBoolean("scene_motion",true));
         motion.setOnCheckedChangeListener((button,on)->getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("scene_motion",on).apply());
         movement.addView(motion);body.addView(movement);
+        LinearLayout sounds=u.row();u.pad(sounds,1,7);
+        LinearLayout swords=u.col();swords.addView(u.text("고양이 소리",16,HomeUi.INK,true));
+        swords.addView(u.text("탭하면 야옹, 쓰다듬으면 골골. 무음 모드에서는 소리를 내지 않아요.",13,HomeUi.QUIET,false));u.weight(sounds,swords);
+        Switch audio=new Switch(this);audio.setMinWidth(u.dp(48));audio.setMinHeight(u.dp(48));audio.setContentDescription("고양이 소리");
+        audio.setChecked(CatVoice.enabled(this));audio.setOnCheckedChangeListener((button,on)->getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("cat_sound",on).apply());
+        sounds.addView(audio);body.addView(sounds);
+
         u.space(body,15);TextView privacy=u.button(privacyOpen?"내 기록 보관 안내 접기":"내 기록은 어디에 보관되나요?",HomeUi.PAPER,HomeUi.QUIET,()->{privacyOpen=!privacyOpen;redraw();});
         privacy.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);u.startIcon(privacy,"lock",HomeUi.QUIET,17,7);u.pad(privacy,2,4);body.addView(privacy);
         if(privacyOpen){

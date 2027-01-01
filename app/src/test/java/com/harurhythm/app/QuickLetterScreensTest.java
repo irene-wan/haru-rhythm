@@ -47,7 +47,9 @@ public class QuickLetterScreensTest {
     }
     private static void saveView(View v,String filename)throws Exception{
         String dir=System.getenv("HARU_CAPTURE_DIR");if(dir==null||dir.isEmpty())return;
-        Bitmap bitmap=drawPortrait(v);
+        // View.draw(Canvas) is normally called by its parent with the child's scroll offset applied.
+        Bitmap bitmap=Bitmap.createBitmap(v.getWidth(),v.getHeight(),Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(bitmap);canvas.translate(-v.getScrollX(),-v.getScrollY());v.draw(canvas);
         try(OutputStream out=new FileOutputStream(new File(dir,filename))){assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,out));}
         finally{bitmap.recycle();}
     }

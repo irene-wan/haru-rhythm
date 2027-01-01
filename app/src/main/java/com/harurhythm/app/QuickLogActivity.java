@@ -139,7 +139,8 @@ public class QuickLogActivity extends Activity {
         close.setTextSize(14);
         if(mood){close.setText("닫기");close.setTextSize(14);u.pad(close,4,0);}
         close.setContentDescription(inMemo&&!"NOTE".equals(type)?"메모에서 기록으로 돌아가기":"저장하지 않고 기록창 닫기");
-        mast.addView(close);u.add(page,mast,0);
+        LinearLayout.LayoutParams closeSlot=new LinearLayout.LayoutParams(-2,-2);closeSlot.setMarginStart(u.dp(8));
+        mast.addView(close,closeSlot);u.add(page,mast,0);
         if(inMemo)memoPanel();else switch(type){case "MOOD":moodPanel();break;case "MEDICATION":medPanel();break;case "SLEEP":sleepPanel();break;default:walkPanel();}
         if(turnPage&&!first){
             u.mildTransition(page);
@@ -166,16 +167,15 @@ public class QuickLogActivity extends Activity {
         u.chapters(page,k);
         questionHeading=u.moodHero(page,QUESTIONS[k],k);
         questionHeading.setContentDescription("질문 "+(k+1)+" / 3. "+QUESTIONS[k]);
-        LinearLayout list=u.col();
+        LinearLayout list=u.col();u.separator(list,0);
         int existing=initial.optInt(keys[k],-1), selected=answers[k]>0?answers[k]:answers[k]==0?-1:existing;
         for(int n=1;n<=5;n++){
             final int score=n;boolean active=n==selected;
             Button b=u.answerLine(CHOICES[k][n-1],n,active,()->answer(k,score));
             b.setContentDescription(TOPICS[k]+", "+n+"점, "+CHOICES[k][n-1]+(active?", 선택됨":""));
-            u.add(list,b,0);
+            u.add(list,b,0);u.separator(list,0);
         }
         u.add(page,list,9);
-        u.separator(page,8);
         LinearLayout foot=u.row();
         Button memo=u.quiet("메모 추가",()->{inMemo=true;render(false);focusMemo();});
         memo.setTextSize(14);memo.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
@@ -206,7 +206,7 @@ public class QuickLogActivity extends Activity {
     private static String medSummary(JSONObject m){return "taken".equals(m.optString("status"))&&m.has("hour")?hour(m.optInt("hour"))+" 복용":"미복용";}
     private void medPanel(){
         JSONObject m=med(initial);boolean existing=m!=null;
-        u.hero(page,label,existing?"이날 기록: "+medSummary(m):"이미 복용했다면 먹은 시각을 남겨요. 분은 적지 않아요.");
+        u.hero(page,label,existing?"이날 기록: "+medSummary(m):"복용했다면 시각을 골라요.");
         if(existing&&!editingExisting){
             u.add(page,u.primary("기록 수정",()->{editingExisting=true;render(false);}),10);
             noteLink(page);return;

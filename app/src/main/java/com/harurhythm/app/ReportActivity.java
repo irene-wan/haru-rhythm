@@ -165,6 +165,7 @@ public final class ReportActivity extends Activity {
             else{LinearLayout stats=row();weighted(stats,metric);stats.addView(val);plots.addView(stats);}
             if(n>0){
                 plots.addView(txt("기록한 "+n+"일의 평균 · 미기록 "+(data.dayCount-n)+"일",13,QUIET,false));
+                if(mode==0)plots.addView(txt(i==0?"1 가라앉음   /   3 평소   /   5 들뜸":"1 낮음   /   5 높음",13,QUIET,false));
                 space(plots,3);ReportChart mini=new ReportChart(this,data,mode,i);
                 plots.addView(mini,new LinearLayout.LayoutParams(-1,dp(roomyText()?112:91)));
             }else{plots.addView(txt("이 기간에는 "+name+" 기록이 없어요.",14,QUIET,false));}
@@ -174,8 +175,8 @@ public final class ReportActivity extends Activity {
         if(mode==1){
             chartStack.addView(txt("취침 시각 "+data.count("bedHour")+"일   ·   기상 시각 "+data.count("wakeHour")+"일 기록",14,INK,true));space(chartStack,3);
         }
-        String explain=mode==0?"기분은 1 가라앉음, 3 평소, 5 들뜸이에요. 에너지와 흥미·즐거움은 1 낮음, 5 높음이에요.":mode==1?"수면 시간은 직접 기록한 값이에요. 날짜별 기록에서 취침·기상 시각을 볼 수 있어요.":"산책 시간과 햇빛 노출은 별도 기록이에요. 직접 남긴 0분만 0으로 표시해요.";
-        chartStack.addView(txt(explain+" 빈 날은 선을 잇지 않아요.",14,QUIET,false));
+        String explain=mode==0?"":mode==1?"수면 시간은 직접 기록한 값이에요. 날짜별 기록에서 취침·기상 시각을 볼 수 있어요.":"산책 시간과 햇빛 노출은 별도 기록이에요. 직접 남긴 0분만 0으로 표시해요.";
+        chartStack.addView(txt((explain+" 빈 날은 선을 잇지 않아요.").trim(),14,QUIET,false));
     }
     private void medicationChart(){
         head(chartStack,"복약 자기기록",17);space(chartStack,3);
@@ -215,7 +216,7 @@ public final class ReportActivity extends Activity {
         if(share==null||shareHint==null)return;
         boolean any=!data.rows.isEmpty();share.setEnabled(any);
         share.setBackground(surface(any?FOREST:SAGE,12,false));share.setTextColor(any?Color.WHITE:QUIET);
-        shareHint.setText(any?"내용을 먼저 확인해요. 개인 메모는 기본 제외예요.":"기록이 있는 기간을 골라 주세요.");
+        shareHint.setText(any?"개인 메모는 기본으로 빠져요.":"기록이 있는 기간을 골라 주세요.");
     }
     private void previewPdf(){
         if(data.rows.isEmpty()||(preview!=null&&preview.isShowing()))return;

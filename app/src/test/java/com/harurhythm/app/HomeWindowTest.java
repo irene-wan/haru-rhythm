@@ -37,6 +37,37 @@ public final class HomeWindowTest {
     private static View find(Activity a,String v,boolean desc){
         View out=match(a.getWindow().getDecorView(),v,desc);assertNotNull("Missing UI: "+v,out);return out;
     }
+    @Test public void recordFinderJumpsToActualPastZeroWithoutWritingOrExposingNoteText() throws Exception {
+        Context c=RuntimeEnvironment.getApplication();LocalDate previous=LocalDate.now().minusDays(17);
+        Store.updateDay(c,previous.toString(),new JSONObject().put("walkMinutes",0).put("note","합성 비공개 메모"));
+        String before=Store.getDay(c,previous.toString()).toString();
+        MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        find(a,"하루 기록",false).performClick();find(a,"기록 찾기",false).performClick();
+        Dialog d=ShadowDialog.getLatestDialog();assertNotNull(d);assertTrue(d.isShowing());
+        assertNull(match(d.getWindow().getDecorView(),"합성 비공개 메모",false));
+        String name=previous.format(java.time.format.DateTimeFormatter.ofPattern("M월 d일 E요일",java.util.Locale.KOREAN));
+        assertTrue(HomeTestActions.target(match(d.getWindow().getDecorView(),name,false)).performClick());
+        find(a,previous.toString()+" 날짜 선택",true);find(a,"산책 0분",false);
+        assertEquals(before,Store.getDay(c,previous.toString()).toString());
+    }
+    @Test public void scheduledPreferenceIsDistinctFromSystemNotificationPermission(){
+        Context c=RuntimeEnvironment.getApplication();
+        org.robolectric.Shadows.shadowOf((android.app.Application)c).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+        MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();find(a,"알림 설정",false).performClick();
+        find(a,"12:00  휴대폰 허용 대기",false);find(a,"08:00  꺼짐",false);
+        boolean enabled=false;for(Schedule s:Store.getSchedules(c))if("mood-noon".equals(s.id))enabled=s.enabled;
+        assertTrue(enabled);
+    }
+    @Test public void largeCourtyardPaperHasPlayableDestinationButNoFabricatedRecord(){
+        Context c=RuntimeEnvironment.getApplication();
+        c.getSharedPreferences("ui",0).edit().putBoolean("world_hint_seen_v33",true).putBoolean("scene_motion",false).commit();
+        VillageTheme.A.choose(c);MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
+        View home=a.findViewById(android.R.id.content);int w=720,h=1560;
+        home.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));home.layout(0,0,w,h);
+        String before=Store.getDay(c,Store.today()).toString();View walk=find(a,"고양이와 산책",false);assertTrue(walk.isShown());
+        assertTrue(walk.performClick());assertFalse(walk.isShown());assertNull(Shadows.shadowOf(a).getNextStartedActivity());
+        assertEquals(before,Store.getDay(c,Store.today()).toString());
+    }
     @Test public void greetHasNoDiarySideEffectAndHistoryEditorCarriesCorrectDay(){
         Context c=RuntimeEnvironment.getApplication();
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();

@@ -196,7 +196,7 @@ public final class VillageSceneView extends View {
         RectF hit=art.game.hotspots.get(id);
         if(art.courtyard&&hit!=null){landmarkX=hit.centerX();landmarkY=hit.centerY();}
         for(VillageArt.Item p:art.items)if(p.id.equals(id)){landmarkX=p.x;landmarkY=p.y-p.w*.15f;break;}
-        boolean still=reduced();actor.go(goal,pose(id),still);
+        boolean still=reduced();actor.go(goal,pose(id),art.courtyard&&"starter".equals(id)?"listen":"",still);
         if(!actor.walking())faceLandmark();follow=!still;arrival=actor.walking()?line(id):"";
         if(still)camera.track(actor.x,actor.y,2f,heroWidth());
         speak(actor.walking()?title+"에 가 보자.":line(id),true);
@@ -218,7 +218,9 @@ public final class VillageSceneView extends View {
     private void playByWater(VillageMap.Wisp w){
         clearChip();pauseRoam();quietPlace="";selected="water";arrival="";notice="";follow=false;
         landmarkX=w.x;landmarkY=w.y;placeAt=-20;markUntil=0;
-        play.skip(w.x,w.y,seconds,w.x>.94f);VillagePaths.Snap shore=actor.map.snap(w.x,w.y);
+        play.skip(art,w.x,w.y,seconds);
+        Integer lookout=art.game.targets.get("water_edge");
+        VillagePaths.Snap shore=lookout!=null?actor.map.node(lookout):actor.map.snap(w.x,w.y);
         actor.go(shore,"sit",reduced());if(!actor.walking())faceLandmark();
         if(reduced()){removeCallbacks(clearStatic);postDelayed(clearStatic,2200);}
         announceForAccessibility("물수제비가 번져요. 꼬리붓은 물가에서 바라봐요.");invalidate();
@@ -386,7 +388,7 @@ public final class VillageSceneView extends View {
         if(starter){visit("starter");return;}
         if(art.courtyard&&hitBox("tea_table",u,v)){visit("tea_table");return;}
         if(!camera.world.contains(sx,sy))return;
-        VillageMap.Wisp wet=VillageFieldPlay.nearestWater(art.game,u,v,true);
+        VillageMap.Wisp wet=VillageFieldPlay.waterAt(art,u,v);
         VillagePaths.Snap near=actor.map.snap(u,v);
         // A bridge or dry path wins near its actual painted centerline; taps well into
         // the water become play inputs rather than an "unreachable" dead end.

@@ -26,7 +26,9 @@ final class QuickPaper {
     TextView text(String s,float size,int color,boolean medium){
         TextView t=new TextView(a);t.setText(s);t.setTextColor(color);t.setTextSize(size);
         t.setTypeface(Typeface.create(medium?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
-        t.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);t.setIncludeFontPadding(true);t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);return t;
+        t.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY);
+        if(android.os.Build.VERSION.SDK_INT>=33)t.setLineBreakWordStyle(android.graphics.text.LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE);
+        t.setIncludeFontPadding(true);t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);return t;
     }
     GradientDrawable surface(int color,int radius,boolean border){
         GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));
@@ -71,7 +73,7 @@ final class QuickPaper {
         // Keep the words first, even on a small phone, or when the user enlarges system text.
         if(!large()&&!narrow())head.addView(new TeaCompanion(a),new LinearLayout.LayoutParams(dp(82),dp(47)));
         add(page,head,10);
-        add(page,text(step==2?"고르면 답한 항목만 저장해요.":"고른 답은 마지막에 함께 저장해요.",14,SOFT,false),2);
+        add(page,text(step==2?"고르면 바로 저장돼요.":"마지막 답에서 저장해요.",14,SOFT,false),2);
         return q;
     }
     void moodMast(LinearLayout mast,int step,String date){
@@ -84,7 +86,7 @@ final class QuickPaper {
         number.setContentDescription("질문 "+(step+1)+" / 3");mast.addView(number);
     }
     void chapters(LinearLayout page,int step){
-        String[] names={"기분","에너지","흥미와 즐거움"};
+        String[] names={"기분","에너지",large()||narrow()?"흥미":"흥미와 즐거움"};
         LinearLayout parts=row();parts.setGravity(Gravity.TOP);
         parts.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         for(int i=0;i<3;i++){
@@ -105,7 +107,7 @@ final class QuickPaper {
         b.setPadding(dp(6),dp(6),dp(6),dp(6));
         b.setBackground(ripple(active?tint:Color.TRANSPARENT,7,false));
         b.setCompoundDrawablePadding(dp(12));
-        b.setCompoundDrawablesRelative(new AnswerIndex(a,value,active),null,null,null);
+        b.setCompoundDrawablesRelative(new AnswerIndex(a,value,active),null,new HomeGlyph("chevron-right",SOFT,dp(15)),null);
         return b;
     }
     static final class AnswerIndex extends Drawable{

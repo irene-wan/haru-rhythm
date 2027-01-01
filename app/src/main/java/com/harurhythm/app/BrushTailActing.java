@@ -19,6 +19,15 @@ final class BrushTailActing {
     }
     static void sample(Sample p,String a,float seconds,float stride,float width,boolean reduced){
         p.clear();float t=safe(seconds);
+        // At the door a quick threshold sniff turns into an upright, attentive perch.
+        // Run the *same* painted scent transition backwards, then settle into the
+        // approved seated cel. No perspective-warped feet and no cosmetic pose alias.
+        if("listen".equals(a)){
+            if(reduced){p.cel=SIT;return;}
+            if(t<.17f){sample(p,"sniff",.22f*(1-ease(0,.17f,t)),0,width,false);return;}
+            sample(p,"sit",t-.17f,0,width,false);
+            p.head-=4f*RAD*ease(.55f,1.15f,t);p.ear+=.8f*ease(.6f,1f,t);return;
+        }
         boolean walk="walk".equals(a), sniff="sniff".equals(a), greet="greet".equals(a), sit="sit".equals(a);
         boolean nap="rest".equals(a)||"nap".equals(a)||"sleep".equals(a);
         if(reduced){p.cel=greet?GREET:sniff?SNIFF:sit?SIT:nap?SLEEP:STAND;return;}

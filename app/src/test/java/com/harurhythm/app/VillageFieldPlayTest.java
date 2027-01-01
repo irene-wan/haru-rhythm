@@ -99,4 +99,28 @@ public class VillageFieldPlayTest {
             assertTrue("static game outcome, no animation",a.sameAs(b));a.recycle();b.recycle();
         }
     }
+
+    @Test public void anInterruptedJourneyTurnsIntoAnUprightDoorPerch_NotTheTeaSniff()throws Exception{
+        VillageSceneView v=scene(VillageTheme.A,true);
+        tap(v,.16f,.60f);forward(v,.37f);assertTrue(v.actor.walking());float x=v.actor.x,y=v.actor.y;
+        tap(v,.67f,.36f);assertEquals(x,v.actor.x,0f);assertEquals(y,v.actor.y,0f);
+        arrive(v);forward(v,1.54f);assertEquals("listen",v.actor.action);capture(v,"10-listen-at-door").recycle();
+        BrushTailActing.Sample a=new BrushTailActing.Sample();BrushTailActing.sample(a,v.actor.action,v.actor.elapsed,0,180,false);
+        assertEquals("upright registered sitting artwork, not just another caption",BrushTailActing.SIT,a.cel);
+        tap(v,.16f,.60f);arrive(v);forward(v,1.54f);assertEquals("sniff",v.actor.action);
+        BrushTailActing.sample(a,v.actor.action,v.actor.elapsed,0,180,false);assertEquals(BrushTailActing.SNIFF,a.cel);
+        capture(v,"11-smell-at-table").recycle();
+    }
+    @Test public void tappingVisibleWaterFarFromAmbientGlintsPlaysInEveryThemeWithoutInventingHealthData(){
+        float[][] xy={{.86f,.97f},{.74f,.49f},{.80f,.91f}};
+        String before=Store.getDay(c,Store.today()).toString();int leaves=VillageProgress.snapshot(c).earned;
+        int n=0;for(VillageTheme theme:VillageTheme.values()){
+            VillageSceneView v=scene(theme,false);if(!v.isCourtyard())v.toggleOverview();
+            float[] q=xy[n++];assertNotNull(theme+" accepts its painted water",VillageFieldPlay.waterAt(v.art,q[0],q[1]));
+            assertNull("non-water is not a toy",VillageFieldPlay.waterAt(v.art,v.actor.x,v.actor.y));
+            tap(v,q[0],q[1]);assertEquals("sit",v.actor.action);
+            assertTrue("no walking on water",v.actor.map.snap(v.actor.x,v.actor.y).distance<.001f);
+        }
+        assertEquals(before,Store.getDay(c,Store.today()).toString());assertEquals(leaves,VillageProgress.snapshot(c).earned);
+    }
 }

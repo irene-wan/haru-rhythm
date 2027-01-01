@@ -14,7 +14,7 @@ final class VillageFieldPlay {
     private Bitmap bloom;
     private boolean prepared;
     private static final float[] HOP={.07f,.42f,.70f,.91f};
-    private float waterX,waterY,waterSign=1,waterAt=-30;
+    private float waterX,waterY,waterDX=1,waterDY,waterLength=1,waterAt=-30;
     private String moment="";
     private float momentAt=-30;
     private final float[] px=new float[8],py=new float[8],pa=new float[8],pt=new float[8];
@@ -23,7 +23,43 @@ final class VillageFieldPlay {
     void reset(){waterAt=momentAt=-30;moment="";prints=head=0;lastTravel=0;}
     void event(String what,float time){moment=what;momentAt=time;}
     void cancel(){moment="";waterAt=-30;}
-    void skip(float x,float y,float now,boolean left){waterX=x;waterY=y;waterAt=now;waterSign=left?-1:1;moment="";}
+    private static final float[][] ANGLES={{-.70f,.71f},{.70f,.71f},{-.98f,.18f},{.98f,.18f},
+        {-.23f,.97f},{.23f,.97f},{-.70f,-.71f},{.70f,-.71f},{0,-1}};
+    private static boolean surface(VillageArt a,float x,float y){
+        if(a.scene==null||x<.003f||x>.997f||y<.003f||y>.997f)return false;
+        if(a.courtyard&&(x<.66f||y<.865f))return false;
+        if(!a.courtyard&&a.theme==VillageTheme.A&&(x<.54f||y<.515f))return false;
+        if(a.theme==VillageTheme.C&&(x<.586f||y<.404f||y>.875f))return false;
+        int w=a.scene.getWidth(),h=a.scene.getHeight(),ix=(int)(w*x),iy=(int)(h*y);
+        // Check the *painted* water. Small neighbouring samples admit white glints
+        // without accepting blue roofs, grey paving, or the cream shore.
+        int hits=0;
+        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+            int q=a.scene.getPixel(Math.max(0,Math.min(w-1,ix+i*3)),Math.max(0,Math.min(h-1,iy+j*3)));
+            int r=Color.red(q),g=Color.green(q),b=Color.blue(q);
+            boolean ok=a.courtyard?g-r>3&&b-r>1:
+                a.theme==VillageTheme.A?g-r>22&&b-r>18:g-r>36&&b-g>12&&b-r>69;
+            if(ok)hits++;
+        }
+        return hits>=3;
+    }
+    static VillageMap.Wisp waterAt(VillageArt art,float x,float y){
+        return surface(art,x,y)?new VillageMap.Wisp("ripple",x,y):null;
+    }
+    void skip(VillageArt art,float x,float y,float now){
+        waterX=x;waterY=y;waterAt=now;moment="";int best=-1;
+        // Choose a short run along the waterway from the actual tap, instead of
+        // emitting the rings on the nearest distant landmark (or on the bank).
+        for(float[] d:ANGLES){
+            int n=0;for(int k=1;k<=8;k++){
+                if(!surface(art,x+k*d[0]*.011f,y+k*d[1]*.011f/art.game.aspect))break;
+                n=k;
+            }
+            if(n>best){waterDX=d[0];waterDY=d[1];best=n;}
+            if(n==8)break;
+        }
+        waterLength=Math.max(.13f,best/8f);
+    }
     boolean waterAlive(float now){return now>=waterAt&&now-waterAt<2.25f;}
     static VillageMap.Wisp nearestWater(VillageMap m,float x,float y,boolean requireHit){
         VillageMap.Wisp nearest=null;float best=Float.MAX_VALUE;
@@ -58,11 +94,11 @@ final class VillageFieldPlay {
     void water(Canvas c,VillageCamera camera,float time,boolean still,float density){
         if(!waterAlive(time))return;
         float t=still?.98f:time-waterAt,W=camera.world.width(),cx=camera.x(waterX),cy=camera.y(waterY);
-        float size=Math.min(63*density,W*.11f),sx=cx-waterSign*size*.44f,sy=cy-size*.15f;
+        float size=Math.min(63*density,W*.11f),sx=cx,sy=cy,run=size*waterLength;
         // Three little kisses on the surface, then a widening ring. Elbows and controls never move.
         for(int i=0;i<HOP.length;i++){
             float f=(t-HOP[i])/(.76f+i*.14f);if(f<0||f>=1)continue;
-            float x=sx+waterSign*size*(i*.254f),y=sy+size*(i*.075f);
+            float x=sx+waterDX*run*(i*.254f),y=sy+waterDY*run*(i*.254f);
             float r=size*(.052f+(.12f+.035f*i)*f);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(Math.max(density*.78f,size*.017f));
             p.setColor(0xfff7faf0);p.setAlpha((int)(208*(1-f)));
@@ -72,7 +108,7 @@ final class VillageFieldPlay {
         if(!still&&t<HOP[3]){
             int i=t<HOP[1]?0:t<HOP[2]?1:2;float span=HOP[i+1]-HOP[i];
             float f=Math.max(0,Math.min(1,(t-HOP[i])/span));
-            float x=sx+waterSign*size*(i+f)*.254f,y=sy+size*(i+f)*.075f-(float)Math.sin(f*Math.PI)*size*(.24f-i*.064f);
+            float x=sx+waterDX*run*(i+f)*.254f,y=sy+waterDY*run*(i+f)*.254f-(float)Math.sin(f*Math.PI)*size*(.24f-i*.064f);
             p.setStyle(Paint.Style.FILL);p.setColor(0xff67665a);c.drawOval(x-size*.042f,y-size*.020f,x+size*.042f,y+size*.020f,p);
             p.setColor(0xffeddcc0);c.drawLine(x-size*.020f,y-size*.012f,x+size*.018f,y-size*.014f,p);
         }

@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         LinearLayout head=u.row();u.pad(head,20,4);head.setMinimumHeight(u.dp(54));
         TextView brand=u.title(settings?"알림":"기록장",23);u.heading(brand);u.weight(head,brand);
         if(!settings){
-            TextView history=u.button("지난 기록",HomeUi.PAPER,HomeUi.LEAF,this::showHistory);
+            TextView history=u.button("기록 찾기",HomeUi.PAPER,HomeUi.LEAF,this::showHistory);
             u.startIcon(history,"calendar",HomeUi.LEAF,18,6);u.pad(history,8,3);head.addView(history);
         }
         root.addView(head);
@@ -129,11 +129,11 @@ public class MainActivity extends Activity {
         if(meds!=null)for(int i=0;i<meds.length();i++){
             JSONObject m=meds.optJSONObject(i);if(m!=null&&("taken".equals(m.optString("status"))||"skipped".equals(m.optString("status"))))medCount++;
         }
-        addShortcut(shelf,"마음 기록",mind?"오늘 기록함":"기분 · 에너지 · 흥미","heart",true,
+        addShortcut(shelf,"마음 기록",mind?"오늘 기록함":largeType()?"세 가지 질문":"기분 · 에너지 · 흥미","heart",true,
             ()->quick("MOOD","manual_mood","마음 체크인",12));
         View binding=new View(this);binding.setBackgroundColor(HomeUi.LINE);
         shelf.addView(binding,new LinearLayout.LayoutParams(u.dp(1),u.dp(37)));u.space(shelf,5);
-        addShortcut(shelf,"복약 기록",medCount>0?"오늘 "+medCount+"건 기록":"복용 시각 · 미복용","pill",false,this::chooseMedication);
+        addShortcut(shelf,"복약 기록",medCount>0?"오늘 "+medCount+"건 기록":largeType()?"시각 선택":"복용 시각 · 미복용","pill",false,this::chooseMedication);
         root.addView(shelf);
 
         // A touch in the scene only travels or selects. The optional action opens a form; it never writes by itself.
@@ -148,9 +148,24 @@ public class MainActivity extends Activity {
         close.setTextSize(22);close.setMinWidth(u.dp(48));close.setContentDescription("장소 안내 닫기");place.addView(close);
         FrameLayout.LayoutParams pp=new FrameLayout.LayoutParams(-2,-2,Gravity.START|Gravity.BOTTOM);
         pp.setMarginStart(u.dp(12));pp.bottomMargin=u.dp(12);map.addView(place,pp);place.setVisibility(View.GONE);
-        scene.setOnSelectionCleared(()->place.setVisibility(View.GONE));
+        // The original 780×1118 plate is never cropped. If a tall phone leaves an adequate
+        // lower margin, give that otherwise empty paper a real, gesture-free play action.
+        TextView roam=u.button("고양이와 산책",HomeUi.PAPER,HomeUi.LEAF,scene::exploreNextPlace);
+        roam.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);roam.setTextSize(14);u.pad(roam,12,5);
+        u.startIcon(roam,"path",HomeUi.LEAF,17,7);roam.setContentDescription("고양이와 산책, 마을의 다음 장소로 이동");
+        FrameLayout.LayoutParams rp=new FrameLayout.LayoutParams(-2,-2,Gravity.START|Gravity.BOTTOM);
+        rp.setMarginStart(u.dp(12));rp.bottomMargin=u.dp(5);map.addView(roam,rp);roam.setVisibility(View.GONE);
+        Runnable defaultAction=()->{
+            boolean margin=scene.isCourtyard() && map.getWidth()>0 &&
+                (map.getHeight()-map.getWidth()*1118f/780f)*.5f >= u.dp(54);
+            roam.setVisibility(margin&&place.getVisibility()!=View.VISIBLE&&hint.getVisibility()!=View.VISIBLE?View.VISIBLE:View.GONE);
+        };
+        map.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->defaultAction.run());
+        scene.setCameraStateListener(defaultAction);
+        close.setOnClickListener(v->{place.setVisibility(View.GONE);defaultAction.run();});
+        scene.setOnSelectionCleared(()->{place.setVisibility(View.GONE);defaultAction.run();});
         scene.setInteractionListener((id,label)->{
-            hint.setVisibility(View.GONE);
+            hint.setVisibility(View.GONE);roam.setVisibility(View.GONE);
             String kind="flowerbed".equals(id)?"WALK":"starter".equals(id)?"MOOD":"NOTE";
             String what="WALK".equals(kind)?"산책 기록":"MOOD".equals(kind)?"마음 기록":"메모 쓰기";
             enter.setText(what+" 열기");enter.setContentDescription(label+"에서 "+what+" 열기");
@@ -164,17 +179,17 @@ public class MainActivity extends Activity {
         if(seenEarned>=0&&state.earned>seenEarned){
             hint.setText("잎사귀 +"+(state.earned-seenEarned));u.startIcon(hint,"leaf",HomeUi.LEAF,15,5);
             hint.setContentDescription("기록이 저장됐어요. "+hint.getText());hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            showBriefly(hint,4300);
+            showBriefly(hint,4300,defaultAction);
         }else if(!getSharedPreferences("ui",MODE_PRIVATE).getBoolean("world_hint_seen_v33",false)){
-            showBriefly(hint,7500);getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("world_hint_seen_v33",true).apply();
+            showBriefly(hint,7500,defaultAction);getSharedPreferences("ui",MODE_PRIVATE).edit().putBoolean("world_hint_seen_v33",true).apply();
         }
         seenEarned=state.earned;
     }
-    private void showBriefly(View hint,int ms){
+    private void showBriefly(View hint,int ms,Runnable onEnd){
         hint.setVisibility(View.VISIBLE);
         if(Build.VERSION.SDK_INT>=29){android.view.accessibility.AccessibilityManager am=getSystemService(android.view.accessibility.AccessibilityManager.class);
             if(am!=null)ms=am.getRecommendedTimeoutMillis(ms,android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT);}
-        hint.postDelayed(()->hint.setVisibility(View.GONE),ms);
+        hint.postDelayed(()->{hint.setVisibility(View.GONE);onEnd.run();},ms);
     }
     /** Two single-tap journal bookmarks, with private, value-neutral save state. */
     private void addShortcut(LinearLayout shelf,String label,String state,String glyph,boolean primary,Runnable run){
@@ -360,7 +375,7 @@ public class MainActivity extends Activity {
         for(int i=days.size()-1;i>=0;i--){
             JSONObject d=days.get(i);if(VillageProgress.recordedCategories(d)!=0||!d.optString("note","").trim().isEmpty())meaningful.add(d);
         }
-        FieldSheet sheet=new FieldSheet("지난 기록",meaningful.isEmpty()?"최근 90일에는 아직 기록한 날이 없어요.":"최근 90일 동안 기록한 날만 모았어요.");
+        FieldSheet sheet=new FieldSheet("기록 찾기",meaningful.isEmpty()?"최근 90일에는 아직 기록한 날이 없어요.":"최근 90일 동안 기록한 날만 모았어요.");
         sheet.row("calendar","달력에서 날짜 선택","오래된 기록도 날짜로 찾을 수 있어요.","",true,()->{sheet.dialog.dismiss();pickDate();});
         int firstCount=Math.min(12,meaningful.size());
         for(int i=0;i<firstCount;i++)historyDay(sheet,meaningful.get(i));
@@ -477,11 +492,13 @@ public class MainActivity extends Activity {
     private void showSchedule(Schedule s){
         LinearLayout lane=u.row();LinearLayout edit=u.row();u.pad(edit,2,7);edit.setMinimumHeight(u.dp(66));
         LinearLayout words=u.col();TextView named=u.text(s.label,16,HomeUi.INK,true);words.addView(named);
-        TextView timing=u.text(clock(s.hour,s.minute)+(s.enabled?"  매일":"  꺼짐"),14,HomeUi.QUIET,false);timing.setFontFeatureSettings("tnum");words.addView(timing);u.weight(edit,words);
+        String delivery=!s.enabled?"꺼짐":notificationsAllowed()?"매일":"휴대폰 허용 대기";
+        TextView timing=u.text(clock(s.hour,s.minute)+"  "+delivery,14,HomeUi.QUIET,false);timing.setFontFeatureSettings("tnum");words.addView(timing);u.weight(edit,words);
         edit.addView(u.icon("chevron-right",HomeUi.QUIET,14),new LinearLayout.LayoutParams(u.dp(15),u.dp(15)));
-        u.click(edit,HomeUi.PAPER,7,()->editSchedule(s));edit.setContentDescription(s.label+", "+clock(s.hour,s.minute)+", 설정 변경");
+        u.click(edit,HomeUi.PAPER,7,()->editSchedule(s));edit.setContentDescription(s.label+", "+clock(s.hour,s.minute)+", "+delivery+", 설정 변경");
         u.weight(lane,edit);u.space(lane,10);
         Switch on=new Switch(this);on.setMinHeight(u.dp(48));on.setMinWidth(u.dp(48));on.setContentDescription(s.label+" 알림 사용");
+        if(Build.VERSION.SDK_INT>=30)on.setStateDescription(!s.enabled?"꺼짐":notificationsAllowed()?"켜짐":"시간 저장됨, 휴대폰 알림 허용 대기");
         on.setChecked(s.enabled);lane.addView(on);body.addView(lane);u.divider(body);
         on.setOnCheckedChangeListener((v,checked)->saveSchedule(new Schedule(s.id,s.label,s.type,s.hour,s.minute,checked),false));
     }

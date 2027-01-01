@@ -30,18 +30,23 @@ public final class ReportJourneyV2Test {
         Store.saveMedication(c,d.toString(),"morning","아침 식후",7,"taken");
         Store.saveMedication(c,d.toString(),"evening","저녁 식후",-1,"skipped");
         ReportActivity a=open(c,d);
-        must(a,"전체 7일 중 2일 기록");must(a,"7일 중 1일에 복약 기록");must(a,"복약 기록 없는 날 6일");
-        must(a,"수면").performClick();must(a,"7시간");must(a,"산책·햇빛").performClick();must(a,"0분");must(a,"이 기간에는 햇빛 노출 기록이 없어요.");
+        must(a,"전체 7일 중 2일 기록");must(a,"복약").performClick();must(a,"7일 중 1일에 복약 기록");must(a,"복약 기록 없는 날 6일");
+        must(a,"수면").performClick();must(a,"7시간");must(a,"활동").performClick();must(a,"0분");must(a,"이 기간에는 햇빛 노출 기록이 없어요.");
         must(a,"원기록 펼치기").performClick();must(a,"2025년 12월 2일");must(a,"복약  아침 식후 · 복용 7시");
         must(a,"14일").performClick();must(a,"전체 14일 중 2일 기록");assertNull(text(a.getWindow().getDecorView(),"2025년 12월 2일"));
     }
     @Test public void consentControlsNoteOnlyPeriods()throws Exception{
         Context c=RuntimeEnvironment.getApplication();LocalDate d=LocalDate.of(2025,10,11);
         Store.appendNote(c,d.toString(),"합성테스트 비공개 메모");
-        ReportActivity a=open(c,d);assertFalse(must(a,"진료용 PDF 만들고 공유").isEnabled());must(a,"메모만 있는 기간");
-        CheckBox cb=(CheckBox)must(a,"개인 메모도 PDF에 포함");assertFalse(cb.isChecked());cb.performClick();assertTrue(must(a,"진료용 PDF 만들고 공유").isEnabled());
-        must(a,"14일").performClick();assertFalse(((CheckBox)must(a,"개인 메모도 PDF에 포함")).isChecked());
-        assertFalse(must(a,"진료용 PDF 만들고 공유").isEnabled());
+        ReportActivity a=open(c,d);must(a,"진료용 PDF 미리보기").performClick();
+        android.app.Dialog preview=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        View modal=preview.getWindow().getDecorView();
+        assertFalse(text(modal,"이 PDF 공유하기").isEnabled());assertNotNull(text(modal,"메모만 있는 기간"));
+        CheckBox cb=(CheckBox)text(modal,"개인 메모도 PDF에 포함");assertFalse(cb.isChecked());
+        preview.dismiss();must(a,"14일").performClick();must(a,"진료용 PDF 미리보기").performClick();
+        android.app.Dialog next=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertFalse(((CheckBox)text(next.getWindow().getDecorView(),"개인 메모도 PDF에 포함")).isChecked());
+        assertFalse(text(next.getWindow().getDecorView(),"이 PDF 공유하기").isEnabled());next.dismiss();
         ReportData raw=ReportData.load(c,d.minusDays(6),d);
         assertEquals(0,raw.forExport(false).rows.size());assertEquals(1,raw.forExport(true).rows.size());
     }

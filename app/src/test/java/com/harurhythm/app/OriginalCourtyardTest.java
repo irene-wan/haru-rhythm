@@ -76,7 +76,7 @@ public class OriginalCourtyardTest {
             assertNotNull(find(root,"찻상에서 메모 쓰기 열기"));capture(root,"original-A-04-table");
             touchMap(root,v,.67f,.36f);arrive(v);layout(root);assertNotNull(find(root,"찻집의 하루에서 마음 기록 열기"));
             assertNull("no automatic form",Shadows.shadowOf(a).getNextStartedActivity());
-            click(root,"마을 전체 보기");layout(root);assertFalse(v.isCourtyard());assertTrue(v.isOverview());assertEquals(9,v.art.items.length);
+            HomeTestActions.select(root,"마을 전체 보기");layout(root);assertFalse(v.isCourtyard());assertTrue(v.isOverview());assertEquals(9,v.art.items.length);
             capture(root,"original-A-05-world");
             VillageArt.Item flower=null;for(VillageArt.Item p:v.art.items)if(p.id.equals("stage2"))flower=p;assertNotNull(flower);
             boolean hit=false;for(int k=0;k<64&&!hit;k++){
@@ -87,7 +87,7 @@ public class OriginalCourtyardTest {
                 hit=find(root,"들꽃밭에서 메모 쓰기 열기")!=null;
             }
             assertTrue("whole map retains unlocked live landmarks",hit);arrive(v);assertFalse(v.visitPlace("stage7"));
-            click(root,"찻집 앞 돌아가기");layout(root);assertTrue(v.isCourtyard());assertEquals("idle",v.actor.action);assertTrue(v.actor.left);
+            HomeTestActions.select(root,"찻집 앞 돌아가기");layout(root);assertTrue(v.isCourtyard());assertEquals("idle",v.actor.action);assertTrue(v.actor.left);
             assertEquals(ledger,VillageProgress.snapshot(ctx).earned);assertEquals(entry,Store.getDay(ctx,Store.today()).toString());
             touchMap(root,v,.67f,.36f);layout(root);click(root,"찻집의 하루에서 마음 기록 열기");
             Intent route=Shadows.shadowOf(a).getNextStartedActivity();assertNotNull(route);assertEquals("MOOD",route.getStringExtra("type"));

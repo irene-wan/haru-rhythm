@@ -42,7 +42,7 @@ public final class HomeWindowTest {
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
         String today=Store.today(), yesterday=LocalDate.parse(today).minusDays(1).toString();
         String empty=Store.getDay(c,today).toString();
-        find(a,"하루리듬",false);
+        find(a,"마을 수첩",false);
         assertNull(match(a.getWindow().getDecorView(),"다음 날짜",true));
         assertTrue(find(a,"하루 기록",false).performClick());assertEquals(empty,Store.getDay(c,today).toString());
         assertFalse(find(a,"다음 날짜",true).isEnabled());assertTrue(find(a,"이전 날짜",true).performClick());
@@ -67,7 +67,7 @@ public final class HomeWindowTest {
         Context c=RuntimeEnvironment.getApplication();
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();
         String before=Store.getDay(c,Store.today()).toString();
-        assertTrue(find(a,"복약 기록",false).performClick());
+        assertTrue(HomeTestActions.target(find(a,"복약 기록",false)).performClick());
         Dialog selection=ShadowDialog.getLatestDialog();assertNotNull(selection);assertTrue(selection.isShowing());
         View choice=match(selection.getWindow().getDecorView(),"저녁 식후",false);assertNotNull(choice);
         assertTrue(((View)choice.getParent().getParent()).performClick());assertFalse(selection.isShowing());
@@ -79,12 +79,12 @@ public final class HomeWindowTest {
         Context c=RuntimeEnvironment.getApplication();String date=Store.today();
         Store.updateDay(c,date,new JSONObject().put("mood",1).put("sleepMinutes",480));
         MainActivity a=Robolectric.buildActivity(MainActivity.class).setup().get();String day=Store.getDay(c,date).toString();
-        assertTrue(find(a,"마을 꾸미기, 남은 잎사귀 2장",true).performClick());
+        Dialog guide=HomeTestActions.guide(a.getWindow().getDecorView());assertNotNull(HomeTestActions.text(guide.getWindow().getDecorView(),"2장"));assertTrue(HomeTestActions.row(guide,"마을 꾸미기").performClick());
         Dialog shop=ShadowDialog.getLatestDialog();assertTrue(shop.isShowing());
         View flower=match(shop.getWindow().getDecorView(),"꽃밭",false);assertNotNull(flower);
         assertTrue(((View)flower.getParent().getParent()).performClick());assertFalse(shop.isShowing());
         assertTrue(VillageProgress.snapshot(c).hasDecoration("flowerbed"));assertEquals(2,VillageProgress.snapshot(c).stage);
-        find(a,"마을 꾸미기, 남은 잎사귀 0장",true);assertEquals(day,Store.getDay(c,date).toString());
+        Dialog after=HomeTestActions.guide(a.getWindow().getDecorView());assertNotNull(HomeTestActions.text(after.getWindow().getDecorView(),"0장"));after.dismiss();assertEquals(day,Store.getDay(c,date).toString());
     }
     @Test public void processResumeRefreshesVillageReceiptOnceWithoutDuplicatingEdits() throws Exception {
         Context c=RuntimeEnvironment.getApplication();
@@ -95,7 +95,7 @@ public final class HomeWindowTest {
         chain.pause();Store.updateDay(c,d,new JSONObject().put("mood",5));chain.resume();
         assertNull(match(a.getWindow().getDecorView(),"잎사귀 +1",false));
         assertTrue(find(a,"하루 기록",false).performClick());assertTrue(find(a,"이전 날짜",true).performClick());
-        assertTrue(find(a,"내 마을",false).performClick());assertTrue(find(a,"마음 기록",false).performClick());
+        assertTrue(find(a,"내 마을",false).performClick());assertTrue(HomeTestActions.target(find(a,"마음 기록",false)).performClick());
         assertEquals(d,Shadows.shadowOf(a).getNextStartedActivity().getStringExtra("date"));
     }
     @Test public void mealPresetAddsWithoutKeyboardAndRejectsDuplicateSample(){
@@ -127,7 +127,7 @@ public final class HomeWindowTest {
                 View v=match(content,label,false);
                 if(v==null)v=match(content,label,true);
                 if(v==null)v=match(content,label+", 현재 화면",true);
-                assertNotNull("Accessible large-font control: "+label,v);int[] pos=new int[2],base=new int[2];v.getLocationInWindow(pos);content.getLocationInWindow(base);
+                assertNotNull("Accessible large-font control: "+label,v);v=HomeTestActions.target(v);int[] pos=new int[2],base=new int[2];v.getLocationInWindow(pos);content.getLocationInWindow(base);
                 assertTrue(label+" touch height",v.getHeight()>=Math.round(48*density)-1);
                 int x=pos[0]-base[0];assertTrue(label+" horizontal overflow",x>=0&&x+v.getWidth()<=width+1);
             }

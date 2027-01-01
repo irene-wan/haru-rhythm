@@ -16,15 +16,15 @@ final class QuickClock extends ViewGroup {
         super(c);this.u=u;setWillNotDraw(false);setClipChildren(false);
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         centerLabel=u.col();centerLabel.setGravity(Gravity.CENTER);
-        TextView half=u.text(pm?"오후":"오전",21,u.theme.ink,true);
-        TextView hint=u.text("기록할 시각",12,u.theme.muted,false);
+        TextView half=u.text(pm?"오후":"오전",21,QuickPaper.INK,true);
+        TextView hint=u.text("숫자로 기록",12,QuickPaper.SOFT,false);
         centerLabel.addView(half);centerLabel.addView(hint);
         centerLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         addView(centerLabel);
         for(int n=1;n<=12;n++){final int h=RhythmTime.hour24(n,pm);boolean active=h==selected;
-            Button b=u.button(n+"시",active?u.theme.accent:Color.TRANSPARENT,active?Color.WHITE:u.theme.ink,false,()->pick.hour(h));
+            Button b=u.button(n+"시",active?QuickPaper.MOSS:Color.TRANSPARENT,active?Color.WHITE:QuickPaper.INK,false,()->pick.hour(h));
             b.setSelected(active);b.setSingleLine();b.setTextSize(15);b.setPadding(0,0,0,0);
-            b.setBackground(u.ripple(active?u.theme.accent:Color.TRANSPARENT,28,false));
+            b.setBackground(u.ripple(active?QuickPaper.MOSS:Color.TRANSPARENT,28,false));
             b.setContentDescription((pm?"오후 ":"오전 ")+n+"시 복용 기록"+(active?", 이미 선택됨":""));
             addView(b);
         }
@@ -63,14 +63,14 @@ final class QuickClock extends ViewGroup {
     private void putCenter(View v,float x,float y){int w=v.getMeasuredWidth(),h=v.getMeasuredHeight(),l=Math.round(x-w/2f),t=Math.round(y-h/2f);v.layout(l,t,l+w,t+h);}
     @Override protected void onDraw(Canvas c){
         float cx=getWidth()/2f,cy=getHeight()/2f,r=ring()+u.dp(30);p.setStyle(Paint.Style.FILL);
-        p.setColor(u.theme.wash);c.drawCircle(cx,cy,r-u.dp(2),p);
-        p.setColor(u.theme.paper);c.drawCircle(cx,cy,r-u.dp(4),p);
+        p.setColor(u.tint);c.drawCircle(cx,cy,r-u.dp(2),p);
+        p.setColor(QuickPaper.PAPER);c.drawCircle(cx,cy,r-u.dp(4),p);
         // Only hour marks: minutes are deliberately not a choice in the medication record.
-        p.setColor(u.theme.muted);p.setStrokeWidth(u.dp(1));p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(QuickPaper.SOFT);p.setStrokeWidth(u.dp(1));p.setStrokeCap(Paint.Cap.ROUND);
         float outer=r-u.dp(9);
         for(int n=0;n<12;n++){double theta=(n-3)*Math.PI/6;
             float dx=(float)Math.cos(theta),dy=(float)Math.sin(theta);
             c.drawLine(cx+dx*(outer-u.dp(4)),cy+dy*(outer-u.dp(4)),cx+dx*outer,cy+dy*outer,p);}
-        p.setColor(u.theme.wash);c.drawCircle(cx,cy,u.dp(35),p);
+        p.setColor(u.tint);c.drawCircle(cx,cy,u.dp(35),p);
     }
 }

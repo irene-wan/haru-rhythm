@@ -54,30 +54,34 @@ final class ReportPdf {
         }
     }
     void write(boolean notes){
-        start("기간 요약");line("생활 리듬 · 진료 요약",23,true,DARK);
-        line(ReportData.period(data.start,data.end)+"  ·  생성 "+java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm (z)",Locale.KOREAN)),12,false,MUTED);
-        line("선택 "+data.dayCount+"일 중 기록 "+data.rows.size()+"일  ·  기록 없음 "+(data.dayCount-data.rows.size())+"일",12,true,GREEN);
-        line("평균은 해당 항목을 기록한 날만 반영합니다. 빈 값은 0점이나 미복용이 아닙니다.",10,false,MUTED); y+=2;
-        line("기분: 1 아주 가라앉음 · 3 평소 · 5 아주 들뜸. 에너지와 흥미·즐거움은 1 낮음~5 높음.",10,false,MUTED);
-        for(int i=0;i<3;i++){
-            String k=ReportData.SCORE_KEYS[i];line(ReportData.SCORE_NAMES[i]+" 평균 "+data.mean(k,"점")+"  ("+data.count(k)+"일 기록, 1~5점 자기평가)",10,false,DARK);
+        start("기간 요약");
+        line("생활 리듬 보고서",24,true,DARK);
+        line(ReportData.period(data.start,data.end),15,true,DARK);
+        y+=6;
+        line("선택 "+data.dayCount+"일 중 기록 "+data.rows.size()+"일    ·    미기록 "+(data.dayCount-data.rows.size())+"일",12,true,GREEN);
+        line("직접 기록한 항목만 집계했습니다. 빈 날은 평균에 넣지 않으며, 미복용으로 간주하지 않습니다.",10,false,MUTED);
+        line("개인 메모 "+(notes?"포함":"제외")+"    ·    생성 "+java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm (z)",Locale.KOREAN)),10,false,MUTED);
+        y+=10;line("기간별 요약",15,true,DARK);y+=3;
+        table("항목","기록일 평균","기록한 날","미기록",true);
+        for(int m=0;m<3;m++)for(int i=0;i<ReportChart.KEYS[m].length;i++){
+            String k=ReportChart.KEYS[m][i];int n=data.count(k);
+            table(ReportChart.NAMES[m][i],data.mean(k,m==0?"점":"분"),n+"일",(data.dayCount-n)+"일",false);
         }
-        line("수면 평균 "+data.mean("sleepMinutes","분")+" ("+data.count("sleepMinutes")+"일)   ·   산책 평균 "+data.mean("walkMinutes","분")+" ("+data.count("walkMinutes")+"일)   ·   햇빛 노출 평균 "+data.mean("sunlightMinutes","분")+" ("+data.count("sunlightMinutes")+"일)",10,false,DARK);
-        line("복약: 복용 "+data.taken+"건 · 미복용 기록 "+data.skipped+"건 · 복약 기록이 있는 날 "+data.medicationDays+"/"+data.dayCount+"일",10,false,DARK);
-        line("기록하지 않은 날의 복용 여부는 알 수 없습니다. 계획된 약 횟수 또는 복약 이행률이 아닙니다.",10,false,MUTED);
-        line("개인 메모 "+(notes?"포함":"제외")+"  ·  시각은 기기 현지 시각이며 복용 시각은 시간 단위입니다.",10,false,MUTED); y+=8;
-        for(int m=0;m<3;m++){int height=96;room(height+44);
-            line(ReportChart.HEADINGS[m],13,true,DARK);
-            float x=L;
-            for(int i=0;i<ReportChart.NAMES[m].length;i++){
-                String t=(i==0?"●  ":i==1?"■  ":"▲  ")+ReportChart.NAMES[m][i];style(ReportChart.INK[i],9,true);c.drawText(t,x,y,p);x+=p.measureText(t)+24;
-            }
-            y+=7;c.save();c.translate(L,y);ReportChart.render(c,p,data,m,R-L,height);c.restore();y+=height+8;
+        y+=8;
+        line("복약 자기기록",15,true,DARK);
+        line("복용 "+data.taken+"건    ·    미복용으로 기록 "+data.skipped+"건    ·    복약 기록일 "+data.medicationDays+"일 / "+data.dayCount+"일",11,false,DARK);
+        line("기록 건수는 처방 횟수나 복약 이행률이 아닙니다. 약별 시각은 날짜별 상세에 제시합니다.",10,false,MUTED);
+        y+=10;line("마음의 변화",15,true,DARK);
+        line("기분: 1 가라앉음, 3 평소, 5 들뜸. 에너지와 흥미·즐거움: 1 낮음에서 5 높음.",10,false,MUTED);
+        for(int i=0;i<3;i++)plot(ReportChart.SCORES,i,64);
+        if(data.count("sleepMinutes")+data.count("walkMinutes")+data.count("sunlightMinutes")>0){
+            start("수면과 활동");line("수면과 활동",21,true,DARK);line(ReportData.period(data.start,data.end),12,false,MUTED);
+            line("시간은 직접 남긴 값입니다. 0분과 빈 날은 다르며, 기록하지 않은 날에는 선을 잇지 않습니다.",10,false,MUTED);y+=10;
+            for(int m=1;m<=2;m++)for(int i=0;i<ReportChart.KEYS[m].length;i++)plot(m,i,105);
         }
-        line("날짜 사이가 비어 있으면 그 항목은 미기록입니다. 수면·활동 시간은 자기보고값입니다.",9,false,MUTED);
-        start("날짜별 상세");
-        line("날짜별 상세 기록",18,true,DARK);line(ReportData.period(data.start,data.end),11,false,MUTED);
-        line("미기록은 기록이 없다는 뜻입니다. 같은 날 취침과 기상 시각의 차이를 수면으로 가정하지 않습니다.",10,false,MUTED);y+=8;
+        start("날짜별 상세");line("날짜별 상세 기록",20,true,DARK);line(ReportData.period(data.start,data.end),11,false,MUTED);
+        line("미기록은 기록이 없다는 뜻입니다. 시각은 기기 현지 시각이며 복약은 시간 단위입니다.",10,false,MUTED);
+        line("수면 시간은 취침과 기상 시각의 차이로 추정하지 않습니다.",10,false,MUTED);y+=8;
         LocalDate cursor=data.start;
         for(Map.Entry<LocalDate,JSONObject> entry:data.rows.entrySet()){
             LocalDate date=entry.getKey();
@@ -89,5 +93,18 @@ final class ReportPdf {
         }
         if(!cursor.isAfter(data.end))gap(cursor,data.end);
     }
+    private void table(String label,String average,String present,String absent,boolean header){
+        room(24);style(header?GREEN:DARK,header?10:11,header);c.drawText(label,L,y,p);
+        float[] right={L+276,L+386,R-3};String[] v={average,present,absent};
+        p.setTextAlign(Paint.Align.RIGHT);for(int i=0;i<v.length;i++)c.drawText(v[i],right[i],y,p);p.setTextAlign(Paint.Align.LEFT);
+        p.setColor(header?0xff9daf9f:0xffdfe5de);p.setStrokeWidth(header?1.1f:.6f);c.drawLine(L,y+6,R,y+6,p);y+=23;
+    }
+    private void plot(int m,int i,int height){
+        String label=ReportChart.NAMES[m][i];int n=data.count(ReportChart.KEYS[m][i]);
+        if(n==0){line(label+"  ·  미기록",10,false,MUTED);return;}
+        room(height+26);line(label+"  ·  "+n+"일 기록",11,true,DARK);
+        c.save();c.translate(L,y-4);ReportChart.draw(c,p,data,m,i,R-L,height);c.restore();y+=height+7;
+    }
     void gap(LocalDate from,LocalDate to){room(35);line((from.equals(to)?from.toString():ReportData.period(from,to))+"  ·  기록 없음",10,false,MUTED);y+=8;}
 }
+

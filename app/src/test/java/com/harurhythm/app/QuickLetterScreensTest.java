@@ -39,6 +39,48 @@ public class QuickLetterScreensTest {
         Bitmap repeat=drawPortrait(portrait);
         assertTrue("quiet motion must freeze the same character pose",still.sameAs(repeat));still.recycle();repeat.recycle();
     }
+    private static View search(View v,java.util.function.Predicate<View> ok){
+        if(ok.test(v))return v;
+        if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){
+            View child=search(g.getChildAt(i),ok);if(child!=null)return child;
+        }}return null;
+    }
+    private static void saveView(View v,String filename)throws Exception{
+        String dir=System.getenv("HARU_CAPTURE_DIR");if(dir==null||dir.isEmpty())return;
+        Bitmap bitmap=drawPortrait(v);
+        try(OutputStream out=new FileOutputStream(new File(dir,filename))){assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,out));}
+        finally{bitmap.recycle();}
+    }
+    @Test @Config(qualifiers="ko-rKR-w320dp-h640dp-xhdpi")
+    public void largeTextSheetRetainsFiveReadableAnswersAndScrollableActions()throws Exception{
+        RuntimeEnvironment.setFontScale(1.6f);
+        try{
+            Context c=RuntimeEnvironment.getApplication();
+            Intent i=new Intent(c,QuickLogActivity.class).putExtra("type","MOOD").putExtra("date",Store.today());
+            org.robolectric.android.controller.ActivityController<QuickLogActivity> host=Robolectric.buildActivity(QuickLogActivity.class,i).setup();
+            try{
+                QuickLogActivity a=host.get();android.widget.ScrollView sc=(android.widget.ScrollView)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+                float density=sc.getResources().getDisplayMetrics().density;
+                int w=Math.round(320*density),h=Math.round(520*density);
+                sc.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.AT_MOST));
+                sc.layout(0,0,w,sc.getMeasuredHeight());assertTrue(sc.getHeight()<=h);
+                for(int n=1;n<=5;n++){
+                    final String score="기분, "+n+"점, ";
+                    android.widget.Button b=(android.widget.Button)search(sc,v->v instanceof android.widget.Button&&v.getContentDescription()!=null&&v.getContentDescription().toString().startsWith(score));
+                    assertNotNull(b);assertTrue(b.getMeasuredHeight()>=Math.round(48*density));
+                    android.text.Layout lines=b.getLayout();assertNotNull(lines);assertTrue(lines.getLineEnd(lines.getLineCount()-1)>=b.getText().length());
+                    assertTrue("answer text clips",lines.getHeight()<=b.getHeight()-b.getCompoundPaddingTop()-b.getCompoundPaddingBottom());
+                }
+                saveView(sc,"letter-mood-320dp-160pct.png");
+                android.widget.Button skip=(android.widget.Button)search(sc,v->v instanceof android.widget.Button&&"건너뛰기".contentEquals(((android.widget.Button)v).getText()));
+                assertNotNull(skip);sc.fullScroll(View.FOCUS_DOWN);sc.scrollTo(0,sc.getChildAt(0).getHeight());
+                Rect r=new Rect(0,0,skip.getWidth(),skip.getHeight());sc.offsetDescendantRectToMyCoords(skip,r);
+                assertTrue("skip reachable in same scroll container",r.bottom<=sc.getScrollY()+sc.getHeight()+1);
+                assertTrue(skip.getHeight()>=48*density-1);assertFalse(Store.getDay(c,Store.today()).has("mood"));
+                saveView(sc,"letter-mood-320dp-160pct-footer.png");
+            }finally{host.pause().stop().destroy();}
+        }finally{RuntimeEnvironment.setFontScale(1f);}
+    }
     @Test public void renderSyntheticLetters()throws Exception{
         String path=System.getenv("HARU_CAPTURE_DIR");Assume.assumeTrue(path!=null&&!path.isEmpty());
         File dir=new File(path);assertTrue(dir.mkdirs()||dir.isDirectory());

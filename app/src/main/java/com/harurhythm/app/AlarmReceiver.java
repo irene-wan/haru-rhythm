@@ -107,7 +107,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         if(nm==null)return;
         // Preserve existing user sound, vibration, and importance choices across app updates.
         NotificationChannel ch=new NotificationChannel(ReminderScheduler.CHANNEL,"하루 기록 알림",NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("내가 정한 시간에 숲속에서 오는 작은 기록 편지");
+        ch.setDescription("내가 정한 시간에 빠른 기록을 열어요.");
         ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
@@ -131,13 +131,13 @@ public class AlarmReceiver extends BroadcastReceiver {
         boolean complete=alreadyCompleted(c,s,date);
         String title,body;
         if(complete) {
-            title="오늘 기록이 있어요";body="숲속 마을의 기록실에서 다시 볼 수 있어요.";
+            title="오늘 기록이 있어요";body="기록에서 확인하거나 수정할 수 있어요.";
         } else {
             switch(s.type) {
-                case Schedule.MEDICATION: title=s.label+" · 복약 기록"; body="이미 복용했다면 지금 시각으로 기록해요. 다른 시각은 ‘시간 선택’.";break;
-                case Schedule.MOOD: title="지금 마음은 어떤 편이야?";body="마을 친구의 질문 세 가지. 가장 가까운 느낌을 톡톡 골라요.";break;
-                case Schedule.SLEEP: title="지난밤엔 어떻게 잤어?";body="잠든 시각과 깬 시각을 남겨요.";break;
-                case Schedule.WALK: title="오늘 바깥 공기는 어땠어?";body="산책이나 햇빛을 누린 시간을 골라요.";break;
+                case Schedule.MEDICATION: title=s.label+" · 복약 기록"; body="먹은 시각을 남겨요. 분은 생략하고, 다른 시각도 고를 수 있어요.";break;
+                case Schedule.MOOD: title="지금 마음은 어때요?";body="기분, 에너지, 흥미를 세 번 눌러 남겨요.";break;
+                case Schedule.SLEEP: title="지난밤, 몇 시간 잤어요?";body="실제로 잔 시간을 골라요. 취침·기상 시각은 선택이에요.";break;
+                case Schedule.WALK: title="오늘 바깥에서 보낸 시간은요?";body="산책이나 햇빛 중 기억나는 시간만 남겨요.";break;
                 default:return false;
             }
         }
@@ -160,11 +160,17 @@ public class AlarmReceiver extends BroadcastReceiver {
         if(Build.VERSION.SDK_INT>=29)b.setAllowSystemGeneratedContextualActions(false);
         if(!complete && Schedule.MEDICATION.equals(s.type)) {
             Notification.Action.Builder stamp=new Notification.Action.Builder(Icon.createWithResource(c,R.drawable.ic_med_stamp),
-                    "복용 기록",recordNow(c,s,date,token,zone));
+                    "지금 복용했어요",recordNow(c,s,date,token,zone));
             Notification.Action.Builder pick=new Notification.Action.Builder(Icon.createWithResource(c,R.drawable.ic_record_clock),
                     "시간 선택",sheet);
             if(Build.VERSION.SDK_INT>=31){stamp.setAuthenticationRequired(true);pick.setAuthenticationRequired(true);}
             b.addAction(stamp.build()).addAction(pick.build());
+        } else if(!complete){
+            String entry=Schedule.MOOD.equals(s.type)?"세 질문 답하기":Schedule.SLEEP.equals(s.type)?"수면 기록 열기":"바깥 시간 열기";
+            Notification.Action.Builder start=new Notification.Action.Builder(Icon.createWithResource(c,R.drawable.ic_record_clock),entry,sheet);
+            if(Build.VERSION.SDK_INT>=31)start.setAuthenticationRequired(true);
+            // Body and named action open the same local sheet. Neither action records anything.
+            b.addAction(start.build());
         }
         try {
             nm.notify(s.id+"@"+date,NOTIFICATION_ID,b.build());

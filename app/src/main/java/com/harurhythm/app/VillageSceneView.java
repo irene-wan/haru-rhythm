@@ -25,6 +25,8 @@ public final class VillageSceneView extends View {
     VillageWalk actor;
     VillageCamera camera;
     private final VillageCatRenderer cats;
+    private final VillageFieldPlay play=new VillageFieldPlay();
+    private String quietPlace="";
     private final Rect visible=new Rect();
     private final RectF dest=new RectF();
     private final RectF unitPlate=new RectF(0,0,1,1);
@@ -39,7 +41,7 @@ public final class VillageSceneView extends View {
     private String selected="",notice="",arrival="";
     private int stage=1,decos,walkCount,cycle;
     private long last;
-    private final Runnable clearStatic=()->{notice="";markUntil=0;invalidate();};
+    private final Runnable clearStatic=()->{notice="";markUntil=0;play.cancel();invalidate();};
     private final Runnable tick=new Runnable(){public void run(){
         if(!running)return;if(!eligible()){stop();return;}
         long now=SystemClock.uptimeMillis();float dt=Math.max(0,Math.min(120,now-last))*.001f;last=now;
@@ -62,7 +64,7 @@ public final class VillageSceneView extends View {
         actor=new VillageWalk(art.game.makeGraph(),art.game.start);actor.map.stage=stage;
         actor.left=art.courtyard;
         follow=false;gesture=false;drag=false;pinched=false;selected="";arrival="";notice="";
-        markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+10;walkCount=0;
+        play.reset();quietPlace="";markUntil=0;noticeUntil=0;placeAt=-20;idleAfter=seconds+8;walkCount=0;
         clearChip();
     }
     boolean isCourtyard(){return art.courtyard;}
@@ -126,7 +128,7 @@ public final class VillageSceneView extends View {
     public void greet(){greetCat();}
     public void greetCat(){camera.track(actor.x,actor.y,3f,heroWidth());greetToward(!actor.left);}
     private void greetToward(boolean left){
-        clearChip();pauseRoam();selected="cat";arrival="";markUntil=0;actor.greet(left);
+        clearChip();play.cancel();quietPlace="";pauseRoam();selected="cat";arrival="";markUntil=0;actor.greet(left);
         String[] greetings={"왔구나.","여기, 옆에 앉아.","같이 좀 걸을까?"};
         speak(greetings[(cycle++)%greetings.length],true);
     }
@@ -189,7 +191,7 @@ public final class VillageSceneView extends View {
     private void visit(String id){
         if(!available(id))return;
         String title=title(id);VillagePaths.Snap goal=approach(id);
-        pauseRoam();selected=id;markX=goal.point.x;markY=goal.point.y;markUntil=seconds+4;
+        pauseRoam();play.cancel();quietPlace="";play.event(id,seconds);selected=id;markX=goal.point.x;markY=goal.point.y;markUntil=seconds+4;
         landmarkX=art.starterX;landmarkY=art.starterY;placeAt=seconds;
         RectF hit=art.game.hotspots.get(id);
         if(art.courtyard&&hit!=null){landmarkX=hit.centerX();landmarkY=hit.centerY();}
@@ -202,29 +204,61 @@ public final class VillageSceneView extends View {
     }
     private void faceLandmark(){if(Math.abs(landmarkX-actor.x)>.01f)actor.left=landmarkX<actor.x;}
     private void ground(VillagePaths.Snap goal){
-        clearChip();pauseRoam();selected="ground";markX=goal.point.x;markY=goal.point.y;markUntil=seconds+3;
+        clearChip();pauseRoam();play.cancel();quietPlace="";selected="ground";markX=goal.point.x;markY=goal.point.y;markUntil=seconds+3;
         boolean still=reduced();actor.go(goal,"idle",still);follow=!still;arrival="";
-        speak(actor.walking()?"이쪽으로 갈게.":"여기 도착.",false);
+        notice="";if(still){camera.track(actor.x,actor.y,2f,heroWidth());postDelayed(clearStatic,1400);}invalidate();
     }
-    /** Bounded drift only on connected painted ground, and not while someone is inspecting a place. */
+    /** Tiny repeatable game, not a journal entry. A menu/TalkBack action has exactly the same outcome. */
+    public void playByWater(){
+        VillageMap.Wisp w=VillageFieldPlay.nearestWater(art.game,actor.x,actor.y,false);if(w==null)return;
+        float tx=camera.x(w.x),ty=camera.y(w.y);
+        if(tx<0||tx>getWidth()||ty<0||ty>getHeight()){camera.showAll();updateMode();}
+        playByWater(w);
+    }
+    private void playByWater(VillageMap.Wisp w){
+        clearChip();pauseRoam();quietPlace="";selected="water";arrival="";notice="";follow=false;
+        landmarkX=w.x;landmarkY=w.y;placeAt=-20;markUntil=0;
+        play.skip(w.x,w.y,seconds,w.x>.94f);VillagePaths.Snap shore=actor.map.snap(w.x,w.y);
+        actor.go(shore,"sit",reduced());if(!actor.walking())faceLandmark();
+        if(reduced()){removeCallbacks(clearStatic);postDelayed(clearStatic,2200);}
+        announceForAccessibility("물수제비가 번져요. 꼬리붓은 물가에서 바라봐요.");invalidate();
+    }
+    private boolean inspecting(){return !selected.isEmpty()&&available(selected);}
+    /** Idle choreography, not random jitter: visit a real object, pause, then rest.
+     * Never dismiss a selected place (someone might be reading its action slowly), write
+     * a record, move someone’s camera, or take the visible cat on a long offscreen trip. */
     private void wander(){
-        VillagePaths.Snap s=actor.map.snap(actor.x,actor.y);
-        int node=(walkCount++%2==0)?s.a:s.b;
-        int[] choices=new int[actor.map.p.length];int n=0;
-        for(int i=0;i<choices.length;i++)if(actor.map.edge[node][i]&&actor.map.minStage[i]<=stage)choices[n++]=i;
-        if(n>0){
-            VillagePaths.Point b=actor.map.p[choices[(walkCount/2)%n]],a=actor.map.p[node];
-            float f=VillageMap.clip(.14f/Math.max(.01f,actor.map.distance(a,b)),.16f,.85f);
-            VillagePaths.Snap target=actor.map.snap(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f);
-            actor.go(target,walkCount%3==0?"sit":"sniff",false);
+        final String[][] stops=art.courtyard?COURT_BEATS:WORLD_BEATS;
+        String[] beat=null;VillagePaths.Snap target=null;
+        for(int k=0;k<stops.length;k++){
+            String[] candidate=stops[(walkCount++)%stops.length];
+            if(!"home".equals(candidate[0])&&!available(candidate[0]))continue;
+            VillagePaths.Snap landing="home".equals(candidate[0])?actor.map.node(art.game.start):approach(candidate[0]);
+            float sx=camera.x(landing.point.x),sy=camera.y(landing.point.y),distance=actor.map.distance(actor.x,actor.y,landing.point.x,landing.point.y);
+            if(distance<.028f||distance>.70f||sx<getWidth()*.07f||sx>getWidth()*.94f||sy<getHeight()*.13f||sy>getHeight()*.99f)continue;
+            beat=candidate;target=landing;break;
         }
-        idleAfter=seconds+12;if(!selected.isEmpty())clearChip();selected="";follow=false;
+        if(target!=null){
+            selected="";quietPlace=beat[0];actor.go(target,beat[1],false);
+            if("tea_table".equals(quietPlace)||"starter".equals(quietPlace)){
+                RectF r=art.game.hotspots.get(quietPlace);landmarkX=r==null?art.starterX:r.centerX();landmarkY=r==null?art.starterY:r.centerY();
+            }else{landmarkX=target.point.x-.025f;landmarkY=target.point.y;}
+        }
+        idleAfter=seconds+12;follow=false;
     }
+    private static final String[][] COURT_BEATS={{"tea_table","sniff"},{"starter","sit"},{"home","rest"},{"tea_table","sniff"},{"home","idle"}};
+    private static final String[][] WORLD_BEATS={{"stage2","sniff"},{"starter","sit"},{"bench","rest"},{"home","rest"},{"stage3","greet"},{"home","idle"}};
     void advance(float dt){
-        seconds+=dt;boolean walking=actor.walking();actor.advance(dt,art.game.scale(actor.y));
-        if(walking&&!actor.walking()&&!arrival.isEmpty()){faceLandmark();speak(arrival,false);arrival="";pauseRoam();}
+        if(reduced())return;
+        seconds+=dt;boolean walking=actor.walking();float fromX=actor.x,fromY=actor.y;actor.advance(dt,art.game.scale(actor.y));
+        if(walking)play.step(actor,fromX,fromY,art.game,seconds);
+        if(walking&&!actor.walking()){
+            if(!arrival.isEmpty()){faceLandmark();play.event(selected,seconds);speak(arrival,false);arrival="";pauseRoam();}
+            else if(!quietPlace.isEmpty()){faceLandmark();play.event(quietPlace,seconds);quietPlace="";idleAfter=seconds+10;}
+            else if("water".equals(selected))faceLandmark();
+        }
         if(follow)camera.track(actor.x,actor.y,dt,heroWidth());
-        if(!actor.walking()&&seconds>idleAfter&&!gesture){wander();}
+        if(!actor.walking()&&seconds>idleAfter&&!gesture&&!inspecting())wander();
     }
     private void itemBounds(VillageArt.Item p){
         float w=p.w*camera.world.width(),h=w*p.image.getHeight()/p.image.getWidth(),cx=camera.x(p.x),bottom=camera.y(p.y);
@@ -236,11 +270,11 @@ public final class VillageSceneView extends View {
         float x=camera.x(actor.x),y=camera.y(actor.y),w=heroWidth();
         pen.setColor(art.theme==VillageTheme.C?0x4c293648:0x373f3529);
         if(!art.courtyard||!"idle".equals(actor.action))c.drawOval(x-w*.21f,y-w*.023f,x+w*.21f,y+w*.032f,pen);
-        if(art.courtyard&&art.originalIdle!=null&&"idle".equals(actor.action)){
+        if(art.courtyard&&art.originalIdle!=null&&("idle".equals(actor.action)||actor.anticipating())){
             // The idle is the approved drawing itself. Foot registration is independent of
             // the padding in the travelling cels; geometry stays fixed in the no-motion mode.
             originalResident(c,x,y,w,still);
-        }else cats.drawPose(c,x,y,w,actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
+        }else cats.drawPose(c,x,y,w,actor.anticipating()?"idle":actor.action,actor.elapsed,actor.stride*camera.world.width()*art.game.scale(actor.y),actor.left,still);
         if(!still&&!actor.walking()&&actor.elapsed<3.25f&&!selected.isEmpty()){
             float side=actor.left?-1:1;String fx=null;
             switch(selected){
@@ -290,10 +324,12 @@ public final class VillageSceneView extends View {
         camera.update(w,h);int save=c.save();c.clipRect(0,0,w,h);c.drawColor(art.theme==VillageTheme.C?0xff263e56:art.theme.paper);
         c.clipRect(camera.world);pen.setColor(0xffffffff);
         if(art.scene!=null)c.drawBitmap(art.scene,null,camera.world,pen);
+        play.courtyard(c,art,camera,stage,t,still);
+        play.water(c,camera,t,still,density);play.tracks(c,camera,t,still,density);
         if(!still)for(int i=0;i<art.game.ambient.length;i++){
             VillageMap.Wisp fx=art.game.ambient[i];ink.wisp(c,fx.type,camera.x(fx.x),camera.y(fx.y),camera.world.width()*.14f,t,i);
         }
-        if((actor.walking()||seconds<markUntil)&&!selected.isEmpty()&&!"cat".equals(selected)){
+        if((actor.walking()||seconds<markUntil)&&!selected.isEmpty()&&!"cat".equals(selected)&&!"water".equals(selected)){
             ink.destination(c,camera.x(markX),camera.y(markY),density,t,still);
         }
         String below=art.game.underFeet(actor.x,actor.y);
@@ -350,7 +386,12 @@ public final class VillageSceneView extends View {
         if(starter){visit("starter");return;}
         if(art.courtyard&&hitBox("tea_table",u,v)){visit("tea_table");return;}
         if(!camera.world.contains(sx,sy))return;
+        VillageMap.Wisp wet=VillageFieldPlay.nearestWater(art.game,u,v,true);
         VillagePaths.Snap near=actor.map.snap(u,v);
+        // A bridge or dry path wins near its actual painted centerline; taps well into
+        // the water become play inputs rather than an "unreachable" dead end.
+        if(wet!=null&&near.distance>.037f){playByWater(wet);return;}
+
         if(near.distance<=Math.max(.095f,26*density/camera.world.width())){ground(near);return;}
         // An unreachable pond is not a navigation target. A visible cue explains that the path is walkable.
         pauseRoam();speak("발밑의 길을 톡 눌러 봐.",false);
@@ -389,10 +430,12 @@ public final class VillageSceneView extends View {
         AccessibilityNodeInfo info=super.createAccessibilityNodeInfo();
         for(int i=1;i<PLACE_IDS.length;i++)if(available(PLACE_IDS[i]))
             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+i,title(PLACE_IDS[i])+" 살펴보기"));
+        info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+21,"물수제비 뜨기"));
         info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_BASE+20,"마을 전체와 가까이 보기 전환"));return info;
     }
     @Override public boolean performAccessibilityAction(int action,Bundle b){
         int i=action-ACTION_BASE;if(i>=1&&i<PLACE_IDS.length&&available(PLACE_IDS[i])){visit(PLACE_IDS[i]);return true;}
+        if(i==21){playByWater();return true;}
         if(i==20){toggleOverview();return true;}
         return super.performAccessibilityAction(action,b);
     }

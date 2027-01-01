@@ -8,7 +8,8 @@ final class VillageWalk {
     String action="idle",intent="idle";
     boolean left;
     private VillagePaths.Point[] path=new VillagePaths.Point[0];
-    private int waypoint;private float remaining,arrivalHold;
+    private int waypoint;private float remaining,arrivalHold,lookAhead;
+    boolean anticipating(){return walking()&&lookAhead>0;}
     VillageWalk(VillagePaths map,int start){
         this.map=map;VillagePaths.Point p=map.p[start];x=p.x;y=p.y;
     }
@@ -26,7 +27,7 @@ final class VillageWalk {
                 if(Math.abs(dx)>.003f)left=dx<0;x=end.x;y=end.y;}
             settle();return;
         }
-        action="walk";elapsed=0;aim();
+        action="walk";elapsed=0;lookAhead=continuing?0:.115f;aim();
     }
     private void aim(){if(waypoint<path.length){float dx=path[waypoint].x-x;if(Math.abs(dx)>.002f)left=dx<0;}}
     private void settle(){action=intent;elapsed=0;waypoint=path.length;remaining=velocity=0;
@@ -43,6 +44,7 @@ final class VillageWalk {
             if(!"idle".equals(action)&&elapsed>=arrivalHold){action="idle";elapsed=0;}
             return;
         }
+        if(lookAhead>0){lookAhead-=dt;return;}
         // Cubic start is not required for a paw to plant: acceleration here is bounded,
         // and sqrt(2*a*d) brakes in time for the last pawfall. No teleport on short routes.
         final float accel=.58f,speed=.173f*Math.max(.55f,depth);

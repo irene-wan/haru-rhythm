@@ -37,8 +37,8 @@ public class UserJourneyTest {
     @Test public void mainAndQuickPanels() throws Exception {
         Context c=RuntimeEnvironment.getApplication();
         MainActivity main=Robolectric.buildActivity(MainActivity.class).setup().get();
-        onscreen(main,"하루리듬");
-        tap(main,"마음 기록");
+        onscreen(main,"마을 수첩");
+        assertTrue(HomeTestActions.target(onscreen(main,"마음 기록")).performClick());
         Intent requested=Shadows.shadowOf(main).getNextStartedActivity();
         assertEquals("MOOD",requested.getStringExtra("type"));
         QuickLogActivity mood=Robolectric.buildActivity(QuickLogActivity.class,requested).setup().get();
@@ -54,7 +54,7 @@ public class UserJourneyTest {
         QuickLogActivity correction=sheet(c,"MEDICATION","med-evening",19);tap(correction,"8시");
         assertEquals(2,Store.getDay(c,Store.today()).getJSONArray("meds").length());
         assertEquals(20,Store.getDay(c,Store.today()).getJSONArray("meds").getJSONObject(1).getInt("hour"));
-        ReportActivity report=Robolectric.buildActivity(ReportActivity.class).setup().get();onscreen(report,"나의 리듬 보고서");onscreen(report,"복약 자기기록");onscreen(report,"진료용 PDF 만들고 공유");
+        ReportActivity report=Robolectric.buildActivity(ReportActivity.class).setup().get();onscreen(report,"진료 보고서");tap(report,"복약");onscreen(report,"복약 자기기록");onscreen(report,"진료용 PDF 미리보기");
     }
     @Test public void reminderHasActionButDoesNotLogItself() throws Exception {
         android.app.Application c=RuntimeEnvironment.getApplication();

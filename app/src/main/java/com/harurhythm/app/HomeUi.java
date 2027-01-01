@@ -13,8 +13,8 @@ import android.widget.TextView;
 
 /** Type, ink and small line drawings for the window journal. No remote fonts or image services. */
 final class HomeUi {
-    static final int PAPER=0xfffbf9f2, CARD=0xfffffdf8, INK=0xff303b33, QUIET=0xff566257,
-            LEAF=0xff385a49, SAGE=0xffe3ebde, HONEY=0xfff4e8ce, ROSE=0xfff0e2da,
+    static final int PAPER=0xfffaf7ed, CARD=0xfffffdf8, INK=0xff28392f, QUIET=0xff566257,
+            LEAF=0xff355445, SAGE=0xffe3ebde, HONEY=0xfff4e8ce, ROSE=0xfff0e2da,
             LINE=0xffd9dcd0, SKY=0xffe3eceb, LILAC=0xffebe5f0, PLUM=0xff62516c;
     final Context c;
     HomeUi(Context context){c=context;}
@@ -80,6 +80,10 @@ final class HomeGlyph extends Drawable {
         Rect b=getBounds();g.save();g.translate(b.left,b.top);g.scale(b.width()/24f,b.height()/24f);
         Path q=new Path();
         switch(kind){
+            case "water-skip":
+                g.drawOval(3,13,21,19,p);g.drawArc(7,12,17,16,12,152,false,p);line(g,5,5,8,6.5f,10,10);dot(g,12.4f,11.5f,1.1f);break;
+            case "map-fold":
+                line(g,2.5f,5.6f,8.8f,3.4f,15.2f,6.2f,21.5f,3.8f,21.5f,18.3f,15.2f,20.6f,8.8f,17.8f,2.5f,20.1f,2.5f,5.6f);line(g,8.8f,3.4f,8.8f,17.8f);line(g,15.2f,6.2f,15.2f,20.6f);break;
             case "path":
                 g.drawCircle(5,18,2,p);g.drawCircle(18,5.5f,2,p);q.moveTo(8,18);q.cubicTo(25,18,1,7,15,6.2f);g.drawPath(q,p);break;
             case "overview":

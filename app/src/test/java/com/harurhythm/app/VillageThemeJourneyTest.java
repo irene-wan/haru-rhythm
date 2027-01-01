@@ -42,7 +42,7 @@ public class VillageThemeJourneyTest {
         }return null;
     }
     private Dialog picker(MainActivity a){
-        View trigger=find(a.getWindow().getDecorView(),"테마");assertNotNull(trigger);assertTrue(trigger.performClick());
+        HomeTestActions.select(a.getWindow().getDecorView(),"풍경 바꾸기");
         Dialog d=ShadowDialog.getLatestDialog();assertNotNull(d);assertTrue(d.isShowing());return d;
     }
     private void choose(MainActivity a,VillageTheme t){
@@ -75,16 +75,10 @@ public class VillageThemeJourneyTest {
                 MainActivity activity=h.get();ViewGroup home=activity.findViewById(android.R.id.content);
                 save(home,"home-"+t.id+"-ready.png",false,360);
                 String before=Store.getDay(c,Store.today()).toString();
-                View overview=desc(home,"마을 전체 보기");assertNotNull(overview);assertTrue(overview.performClick());
+                HomeTestActions.select(home,"마을 전체 보기");
                 save(home,"home-"+t.id+"-overview.png",false,360);
-                View back=desc(home,t==VillageTheme.A?"찻집 앞 돌아가기":"고양이 가까이 보기");assertNotNull(back);assertTrue(back.performClick());
-                View explore;
-                if(t==VillageTheme.A){
-                    View guide=desc(home,t.name+", 1단계, 마을 성장 안내");assertTrue(guide.performClick());
-                    Dialog menu=ShadowDialog.getLatestDialog();explore=find(menu.getWindow().getDecorView(),"다음 장소 둘러보기");
-                    assertNotNull(explore);while(!explore.isClickable())explore=(View)explore.getParent();
-                }else explore=desc(home,"다음 장소 둘러보기");
-                assertNotNull(explore);assertTrue(explore.performClick());
+                HomeTestActions.select(home,t==VillageTheme.A?"찻집 앞 돌아가기":"고양이 가까이 보기");
+                HomeTestActions.select(home,"다음 장소 둘러보기");
                 View entry=desc(home,VillageArt.load(c,t).starterLabel+"에서 마음 기록 열기");assertNotNull(entry);assertTrue(entry.isShown());
                 assertEquals(before,Store.getDay(c,Store.today()).toString());assertEquals(0,VillageProgress.snapshot(c).earned);
                 assertNull("exploring must not force the diary open",Shadows.shadowOf(activity).getNextStartedActivity());
@@ -110,7 +104,7 @@ public class VillageThemeJourneyTest {
             h.pause();Store.updateDay(c,Store.today(),new JSONObject().put("mood",2).put("sleepMinutes",410));h.resume();
             ViewGroup returned=a.findViewById(android.R.id.content);VillageSceneView after=findWorld(returned);assertSame(first,after);
             assertEquals(2,VillageProgress.snapshot(c).stage);assertTrue("show the newly unlocked world after recording",after.isOverview());
-            assertNotNull(desc(returned,"찻집 앞 돌아가기"));assertNotNull(find(returned,"잎사귀 +2"));
+            Dialog guide=HomeTestActions.guide(returned);assertNotNull(HomeTestActions.row(guide,"찻집 앞 돌아가기"));guide.dismiss();assertNotNull(find(returned,"잎사귀 +2"));
             save(returned,"after-record-growth.png",false,360);
         }finally{h.pause().stop().destroy();}
     }
@@ -124,9 +118,9 @@ public class VillageThemeJourneyTest {
                 float density=home.getResources().getDisplayMetrics().density;
                 int w=Math.round(320*density),height=Math.round(640*density);
                 home.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));home.layout(0,0,w,height);
-                TextView brand=(TextView)find(home,"하루리듬");assertNotNull(brand);assertEquals("wordmark must not stack syllables in the game HUD",1,brand.getLineCount());
-                for(String label:new String[]{"테마","복약 기록","마음 기록"}){
-                    View v=find(home,label);assertNotNull(label,v);assertTrue(v.getMeasuredHeight()>=48*density-1);assertTrue(v.getMeasuredWidth()>=48*density-1);
+                TextView brand=(TextView)find(home,t.name);assertNotNull(brand);assertEquals("place name must not stack syllables in the game HUD",1,brand.getLineCount());
+                for(String label:new String[]{"마을 수첩","복약 기록","마음 기록"}){
+                    View v=HomeTestActions.target(find(home,label));assertNotNull(label,v);assertTrue(v.getMeasuredHeight()>=48*density-1);assertTrue(v.getMeasuredWidth()>=48*density-1);
                     int[] offset=new int[2];v.getLocationInWindow(offset);int[] origin=new int[2];home.getLocationInWindow(origin);
                     int x=offset[0]-origin[0];assertTrue("control clipped: "+t.name+label,x>=-1&&x+v.getMeasuredWidth()<=w+1);}
                 save(home,"home-"+t.id+"-320dp-160pct.png",false,320,640);
@@ -150,16 +144,16 @@ public class VillageThemeJourneyTest {
                 VillageArt art=VillageArt.load(c,t);assertNotNull("runtime base scene missing: "+t.id,art.scene);
                 assertEquals("all six stages and three decor sprites needed: "+t.id,9,art.items.length);
                 save(a.findViewById(android.R.id.content),"theme-"+t.id+"-stage1.png",false,360);
-                View open=find(a.getWindow().getDecorView(),"마음 기록");assertTrue(open.performClick());Intent req=Shadows.shadowOf(a).getNextStartedActivity();
+                View open=find(a.getWindow().getDecorView(),"마음 기록");assertTrue(HomeTestActions.target(open).performClick());Intent req=Shadows.shadowOf(a).getNextStartedActivity();
                 assertEquals("MOOD",req.getStringExtra("type"));ActivityController<QuickLogActivity> quick=Robolectric.buildActivity(QuickLogActivity.class,req).setup();
-                try{ViewGroup slot=quick.get().findViewById(android.R.id.content);save(slot.getChildAt(0),"theme-"+t.id+"-mood.png",true,t==VillageTheme.D?268:360);
+                try{ViewGroup slot=quick.get().findViewById(android.R.id.content);save(slot.getChildAt(0),"theme-"+t.id+"-mood.png",true,360);
                     assertNotNull(find(slot,"메모 추가"));assertNotNull(find(slot,"건너뛰기"));}finally{quick.pause().stop().destroy();}
-                View medication=find(a.getWindow().getDecorView(),"복약 기록");assertTrue(medication.performClick());
+                View medication=find(a.getWindow().getDecorView(),"복약 기록");assertTrue(HomeTestActions.target(medication).performClick());
                 Dialog medPicker=ShadowDialog.getLatestDialog();assertTrue(medPicker.isShowing());
                 View morning=find(medPicker.getWindow().getDecorView(),"아침 식후");assertNotNull(morning);while(!morning.isClickable())morning=(View)morning.getParent();
                 assertTrue(morning.performClick());Intent medReq=Shadows.shadowOf(a).getNextStartedActivity();
                 assertEquals("MEDICATION",medReq.getStringExtra("type"));ActivityController<QuickLogActivity> med=Robolectric.buildActivity(QuickLogActivity.class,medReq).setup();
-                try{ViewGroup slot=med.get().findViewById(android.R.id.content);save(slot.getChildAt(0),"theme-"+t.id+"-med.png",true,t==VillageTheme.D?338:360);
+                try{ViewGroup slot=med.get().findViewById(android.R.id.content);save(slot.getChildAt(0),"theme-"+t.id+"-med.png",true,360);
                     assertNotNull(find(slot,"지금 복용했어요"));}finally{med.pause().stop().destroy();}
                 assertEquals("opening a sheet never logs an answer",0,VillageProgress.snapshot(c).earned);
             }

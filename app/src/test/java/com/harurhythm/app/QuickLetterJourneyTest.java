@@ -137,6 +137,15 @@ public class QuickLetterJourneyTest {
         assertFalse(a.isFinishing());assertEquals("원래 합성 메모\n나중 합성 메모",Store.getDay(context,date).optString("note"));
         assertNotNull(ShadowAlertDialog.getLatestAlertDialog());
     }
+    @Test public void detachedChoiceCannotAnswerTheNextQuestionOrCompleteAnExtraRecord(){
+        QuickLogActivity a=open("MOOD",date).get();
+        View old=view(a,w->w.isClickable()&&w.getContentDescription()!=null&&w.getContentDescription().toString().startsWith("기분, 2점, "));
+        assertNotNull(old);old.performClick();old.performClick();
+        assertNotNull(text(a,"지금 기운은"));assertTrue(Store.getDays(context,date,date).isEmpty());
+        tapScore(a,3);tapScore(a,5);old.performClick();
+        assertEquals(2,Store.getDay(context,date).optInt("mood"));
+        assertEquals(3,Store.getDay(context,date).optInt("energy"));assertEquals(5,Store.getDay(context,date).optInt("pleasure"));
+    }
     @Test public void compactPhoneShowsTwelveDistinctClockTargets(){
         QuickLogActivity a=open("MEDICATION",date).get();QuickClock dial=(QuickClock)view(a,v->v instanceof QuickClock);assertNotNull(dial);
         float density=a.getResources().getDisplayMetrics().density;

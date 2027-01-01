@@ -39,7 +39,8 @@ public final class ReportLeafRenderTest {
         ReportActivity a=Robolectric.buildActivity(ReportActivity.class,new Intent(c,ReportActivity.class).putExtra("endDate",end.toString())).setup().get();
         capture(a,folder,"report-mood.png");
         TextView sleep=find(a.getWindow().getDecorView(),"수면");assertNotNull(sleep);sleep.performClick();capture(a,folder,"report-sleep.png");
-        TextView outdoor=find(a.getWindow().getDecorView(),"산책·햇빛");assertNotNull(outdoor);outdoor.performClick();capture(a,folder,"report-outdoor.png");
+        TextView outdoor=find(a.getWindow().getDecorView(),"활동");assertNotNull(outdoor);outdoor.performClick();capture(a,folder,"report-outdoor.png");
+        TextView meds=find(a.getWindow().getDecorView(),"복약");assertNotNull(meds);meds.performClick();capture(a,folder,"report-medication.png");
         a.finish();
     }
     @Test public void renderEmptyAndLargeText()throws Exception{

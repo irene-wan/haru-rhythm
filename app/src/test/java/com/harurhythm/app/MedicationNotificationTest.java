@@ -53,7 +53,7 @@ public class MedicationNotificationTest {
         Notification n=posted();empty();
         assertEquals(2,n.actions.length);
         assertEquals(0,n.flags&Notification.FLAG_AUTO_CANCEL); // interrupted sheet stays reachable
-        assertEquals("복용 기록",n.actions[0].title.toString());
+        assertEquals("지금 복용했어요",n.actions[0].title.toString());
         assertEquals("시간 선택",n.actions[1].title.toString());
         for(Notification.Action a:n.actions){
             assertTrue(a.isAuthenticationRequired());assertTrue(a.actionIntent.isImmutable());
@@ -74,6 +74,24 @@ public class MedicationNotificationTest {
         assertFalse(m.has("minute"));assertNull(Shadows.shadowOf(c.getSystemService(NotificationManager.class))
                     .getNotification(id+"@"+Store.today(),1));
         press(stamp);assertEquals(1,Store.getDay(c,Store.today()).getJSONArray("meds").length());
+    }
+    @Test public void questionShadeButtonOpensSameSheetWithoutSavingOrShowingPrivateOptions() throws Exception {
+        Schedule mood=new Schedule("sample-mood","테스트",Schedule.MOOD,12,0,true);
+        Store.saveSchedules(c,Collections.singletonList(mood));
+        assertTrue(ReminderScheduler.showNow(c,mood.id));
+        Notification n=Shadows.shadowOf(c.getSystemService(NotificationManager.class)).getNotification(mood.id+"@"+Store.today(),1);
+        assertNotNull(n);assertEquals(1,n.actions.length);
+        assertEquals("세 질문 답하기",n.actions[0].title.toString());
+        assertEquals(n.contentIntent,n.actions[0].actionIntent);
+        assertTrue(n.actions[0].actionIntent.isImmutable());assertTrue(n.actions[0].isAuthenticationRequired());
+        assertTrue(n.publicVersion.actions==null||n.publicVersion.actions.length==0);
+        n.actions[0].actionIntent.send();
+        Intent route=Shadows.shadowOf(c).getNextStartedActivity();assertNotNull(route);
+        assertEquals("MOOD",route.getStringExtra("type"));assertTrue(AlarmReceiver.validReminder(c,route));
+        QuickLogActivity sheet=org.robolectric.Robolectric.buildActivity(QuickLogActivity.class,route).setup().get();
+        assertFalse(sheet.isFinishing());
+        sheet.onBackPressed();
+        assertTrue(sheet.isFinishing());assertTrue(Store.getDays(c,Store.today(),Store.today()).isEmpty());
     }
     @Test public void staleReplacedOccurrenceCannotWriteAndMidnightAndZoneGuard() {
         Intent stale=direct(posted());

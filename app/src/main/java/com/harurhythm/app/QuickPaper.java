@@ -13,20 +13,20 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** The little letter beneath the notification. No decorative image is a control. */
+/** A pocket field journal. The scene changes with the village, the writing surface stays familiar. */
 final class QuickPaper {
-    static final int INK=0xff303b33, SOFT=0xff605e55, PAPER=0xfffbf9f2, MILK=0xfffffdf8,
-            EDGE=0xffd9d1bf, INSET=0xfff2ecdd, MOSS=0xff385a49, SAGE=0xffe6eddf,
+    static final int INK=0xff28392f, SOFT=0xff526257, PAPER=0xfffaf7ed, MILK=0xfffffdf7,
+            EDGE=0xffd9dace, INSET=0xfff0eee3, MOSS=0xff355445, SAGE=0xffe6eddf,
             LILAC=0xffebe5f0, MAUVE=0xff62516c, STRAW=0xfff5e8c9, RUST=0xff894b36;
-    final Activity a; final VillageTheme theme;
-    QuickPaper(Activity a){this.a=a;theme=VillageTheme.current(a);}
+    final Activity a; final VillageTheme theme; final int tint;
+    QuickPaper(Activity a){this.a=a;theme=VillageTheme.current(a); tint=theme==VillageTheme.C?0xffe4eced:theme==VillageTheme.D?0xffeee6d6:0xffe7eddf;}
     int dp(float n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
     boolean large(){return a.getResources().getConfiguration().fontScale>1.35f;}
     boolean narrow(){return a.getResources().getConfiguration().screenWidthDp<340;}
     TextView text(String s,float size,int color,boolean medium){
         TextView t=new TextView(a);t.setText(s);t.setTextColor(color);t.setTextSize(size);
         t.setTypeface(Typeface.create(medium?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
-        t.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);t.setIncludeFontPadding(true);return t;
+        t.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);t.setIncludeFontPadding(true);t.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);return t;
     }
     GradientDrawable surface(int color,int radius,boolean border){
         GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(radius));
@@ -51,57 +51,84 @@ final class QuickPaper {
         b.setBackground(ripple(bg,10,border));pad(b,8,5);b.setOnClickListener(v->onTap.run());return b;
     }
     Button base(String s,Runnable r){return button(s,MILK,INK,true,r);}
-    Button primary(String s,Runnable r){return button(s,theme.accent,Color.WHITE,false,r);}
-    Button quiet(String s,Runnable r){return button(s,Color.TRANSPARENT,theme.muted,false,r);}
-    void hero(LinearLayout parent,String topic,String question,String subtitle,int tone){
-        LinearLayout pair=row();pair.setGravity(Gravity.CENTER_VERTICAL);pair.setBaselineAligned(false);
-        pad(pair,0,3);
-        BrushTailPortraitView portrait=new BrushTailPortraitView(a);
-        int side=large()||narrow()?46:theme==VillageTheme.D?54:68;
-        boolean trailing=theme==VillageTheme.A;
-        if(!trailing)pair.addView(portrait,new LinearLayout.LayoutParams(dp(side),dp(side)));
-        LinearLayout words=col();TextView small=text(topic,12,theme.muted,true);words.addView(small);
-        TextView title=text(question,large()?20:23,theme.ink,true);title.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));title.setLetterSpacing(-.028f);
-        if(android.os.Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
-        words.addView(title);weighted(pair,words,trailing?0:9);
-        if(trailing)pair.addView(portrait,new LinearLayout.LayoutParams(dp(side),dp(side)));
-        add(parent,pair,0);
-        if(subtitle!=null&&!subtitle.isEmpty())add(parent,text(subtitle,14,theme.muted,false),6);
+    Button primary(String s,Runnable r){return button(s,MOSS,Color.WHITE,false,r);}
+    Button quiet(String s,Runnable r){return button(s,Color.TRANSPARENT,SOFT,false,r);}
+    // The illustration is a character, not a button or a painted version of the UI.
+    TextView heading(String s,int size){
+        TextView t=text(s,size,INK,true);
+        t.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));t.setLetterSpacing(-.035f);
+        if(android.os.Build.VERSION.SDK_INT>=28)t.setAccessibilityHeading(true);
+        return t;
     }
-    void moodHero(LinearLayout page,String question,int step){
-        boolean tea=theme==VillageTheme.A,water=theme==VillageTheme.C;
-        if(tea){
-            LinearLayout art=row();art.setGravity(Gravity.CENTER_VERTICAL);art.setBaselineAligned(false);
-            View dash=new View(a);dash.setBackground(surface(0xff496154,2,false));art.addView(dash,new LinearLayout.LayoutParams(dp(20),dp(3)));
-            TextView number=text((step+1)+" / 3",12,theme.muted,false);pad(number,6,0);weighted(art,number,0);
-            int width=large()||narrow()?126:164,height=large()||narrow()?66:83;
-            art.addView(new TeaCompanion(a),new LinearLayout.LayoutParams(dp(width),dp(height)));
-            add(page,art,0);TextView q=moodQuestion(question,23);add(page,q,3);
-        }else if(water){
-            LinearLayout line=row();int side=narrow()||large()?66:97;
-            line.addView(new BrushTailPortraitView(a),new LinearLayout.LayoutParams(dp(side),dp(side)));
-            int split=question.lastIndexOf(' ');String twoLines=split>0?question.substring(0,split)+"\n"+question.substring(split+1):question;
-            weighted(line,moodQuestion(twoLines,25),8);add(page,line,3);
-        }else{
-            TextView q=moodQuestion(question,21);q.setGravity(Gravity.CENTER);add(page,q,0);
-        }
+    void hero(LinearLayout parent,String question,String subtitle){
+        add(parent,heading(question,24),4);
+        if(subtitle!=null&&!subtitle.isEmpty())add(parent,text(subtitle,15,SOFT,false),5);
     }
-    private TextView moodQuestion(String s,int size){
-        TextView q=text(s,size,theme.ink,true);q.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));q.setLetterSpacing(-.045f);
-        if(android.os.Build.VERSION.SDK_INT>=28)q.setAccessibilityHeading(true);return q;
+    TextView moodHero(LinearLayout page,String question,int step){
+        LinearLayout head=row();head.setBaselineAligned(false);
+        TextView q=heading(question,24);
+        weighted(head,q,0);
+        // Keep the words first, even on a small phone, or when the user enlarges system text.
+        if(!large()&&!narrow())head.addView(new TeaCompanion(a),new LinearLayout.LayoutParams(dp(82),dp(47)));
+        add(page,head,10);
+        add(page,text(step==2?"고르면 답한 항목만 저장해요.":"고른 답은 마지막에 함께 저장해요.",14,SOFT,false),2);
+        return q;
     }
     void moodMast(LinearLayout mast,int step,String date){
-        if(theme==VillageTheme.D){
-            mast.addView(new BrushTailPortraitView(a),new LinearLayout.LayoutParams(dp(38),dp(38)));
+        LinearLayout words=col();
+        words.addView(text("마음 기록",15,INK,true));
+        // An old day's diary should not be mistaken for today's notification.
+        words.addView(text(date.equals(Store.today())?"오늘":LocalDate.parse(date).format(DateTimeFormatter.ofPattern("M월 d일",Locale.KOREAN)),12,SOFT,false));
+        weighted(mast,words,0);
+        TextView number=text((step+1)+" / 3",13,SOFT,true);
+        number.setContentDescription("질문 "+(step+1)+" / 3");mast.addView(number);
+    }
+    void chapters(LinearLayout page,int step){
+        String[] names={"기분","에너지","흥미와 즐거움"};
+        LinearLayout parts=row();parts.setGravity(Gravity.TOP);
+        parts.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        for(int i=0;i<3;i++){
+            LinearLayout slot=col();
+            View rule=new View(a);rule.setBackground(surface(i==step?MOSS:EDGE,1,false));
+            slot.addView(rule,new LinearLayout.LayoutParams(-1,dp(i==step?3:2)));
+            TextView label=text(names[i],12,i==step?INK:SOFT,i==step);add(slot,label,4);
+            weighted(parts,slot,i==0?0:6);
         }
-        LinearLayout words=col();TextView name=text(theme==VillageTheme.D?"꼬리붓":"마음 기록",14,theme.ink,true);words.addView(name);
-        if(!date.equals(Store.today()))words.addView(text(date.replace('-','.'),12,theme.muted,false));
-        weighted(mast,words,theme==VillageTheme.D?5:0);
-        if(theme!=VillageTheme.A){TextView n=text((step+1)+" / 3",12,theme.muted,true);mast.addView(n);}
+        add(page,parts,8);
+    }
+    /** Ruler-like answer index: five equal, neutral choices, no faux radio or value judgement. */
+    Button answerLine(String label,int value,boolean active,Runnable choose){
+        Button b=button(label,active?tint:Color.TRANSPARENT,INK,false,choose);
+        b.setTextSize(17);b.setTypeface(Typeface.create(active?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
+        b.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);b.setSelected(active);
+        b.setMinHeight(dp(52));b.setMinimumHeight(dp(52));
+        b.setPadding(dp(6),dp(6),dp(6),dp(6));
+        b.setBackground(ripple(active?tint:Color.TRANSPARENT,7,false));
+        b.setCompoundDrawablePadding(dp(12));
+        b.setCompoundDrawablesRelative(new AnswerIndex(a,value,active),null,null,null);
+        return b;
+    }
+    static final class AnswerIndex extends Drawable{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String label;private final boolean selected;private final float scale;
+        AnswerIndex(Activity a,int n,boolean selected){
+            this.selected=selected;label=String.valueOf(n);scale=a.getResources().getDisplayMetrics().density;
+            int size=Math.round(24*scale);setBounds(0,0,size,size);
+            p.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));p.setTextAlign(Paint.Align.CENTER);
+        }
+        @Override public void draw(Canvas c){
+            Rect b=getBounds();float x=b.exactCenterX(),y=b.exactCenterY();
+            if(selected){p.setColor(MOSS);c.drawCircle(x,y,11*scale,p);}
+            p.setColor(selected?Color.WHITE:SOFT);p.setTextSize(13*scale);
+            c.drawText(label,x,y-(p.ascent()+p.descent())/2,p);
+        }
+        @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
+        @Override public void setColorFilter(ColorFilter filter){p.setColorFilter(filter);}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
     TextView stamp(String date,String section){
         String ds=LocalDate.parse(date).format(DateTimeFormatter.ofPattern("M월 d일 E요일",Locale.KOREAN));
-        return text(section+"  ·  "+ds,13,theme.muted,true);
+        return text(section+"  ·  "+ds,13,SOFT,true);
     }
     void mildTransition(View v){
         AccessibilityManager am=a.getSystemService(AccessibilityManager.class);
